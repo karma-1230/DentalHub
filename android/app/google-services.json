@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "298160376309",
+    "project_id": "clinicapp-f90ba",
+    "storage_bucket": "clinicapp-f90ba.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:298160376309:android:9c08b5fac08931047ff8bc",
+        "android_client_info": {
+          "package_name": "com.example.clinic_app1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBGvpq5vuUH_d9Zfc3oitIhZpD7NlgwSYQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

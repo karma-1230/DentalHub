@@ -1,0 +1,27 @@
+Create a Flutter healthcare app using Firebase under the free tier. The app should support secure login via Firebase Authentication with role-based access for Doctors (admin) and Patients.
+
+Features:
+
+Doctors:
+
+Manage patient records (add, edit, delete).
+Schedule and manage appointments.
+Upload reports (PDFs/images) and CT scans. alongside description or text
+Maintain healthcare details (e.g., prescriptions, allergies).
+View analytics (patient visits, trends).
+Patients:
+
+Access personal records and view reports.
+Interact with CT scans (zoom, annotate).
+Book appointments from available slots.
+Receive reminders for appointments and medications.
+Track health metrics (e.g., weight, glucose).
+Additional Features:
+
+Real-time chat between doctors and patients.
+Notifications via Firebase Cloud Messaging.
+Telemedicine with video consultations.
+AI-based CT scan analysis and symptom checker.
+
+Optimize Firebase usage with structured Firestore collections, secure role-based rules, and efficient queries. i will be using the free version only. also make sure the ui ux are very impressive and user friendly.
+
