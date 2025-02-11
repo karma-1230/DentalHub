@@ -1,10 +1,8 @@
-// doctor_appointment_screen.dart
-// ignore_for_file: use_build_context_synchronously
-
-import 'dart:developer';
+import 'package:clinic_app1/screens/doctor_data/create_report_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:intl/intl.dart';
 
 class DoctorAppointmentScreen extends StatefulWidget {
   const DoctorAppointmentScreen({super.key});
@@ -27,19 +25,14 @@ class _DoctorAppointmentScreenState extends State<DoctorAppointmentScreen> {
     }
   }
 
-  Future<void> _acceptAppointment(String appointmentId) async {
-    try {
-      await FirebaseFirestore.instance.collection('appointments').doc(appointmentId).update({
-        'status': 'accepted',
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Appointment accepted')),
-      );
-    } catch (e) {
-      log('Error accepting appointment: $e');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Error accepting appointment')),
-      );
+  String formatAppointmentTime(dynamic appointmentTime) {
+    if (appointmentTime is Timestamp) {
+      DateTime dateTime = appointmentTime.toDate();
+      return DateFormat('EEE, MMM d, yyyy • h:mm a').format(dateTime);
+    } else if (appointmentTime is String) {
+      return appointmentTime;
+    } else {
+      return 'Unknown time';
     }
   }
 
@@ -57,7 +50,7 @@ class _DoctorAppointmentScreenState extends State<DoctorAppointmentScreen> {
               stream: FirebaseFirestore.instance
                   .collection('appointments')
                   .where('doctorId', isEqualTo: _doctorId)
-                  .where('status', isEqualTo: 'pending')
+                  .where('status', isEqualTo: 'Accepted')
                   .snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
@@ -68,53 +61,46 @@ class _DoctorAppointmentScreenState extends State<DoctorAppointmentScreen> {
                 }
                 final appointments = snapshot.data?.docs ?? [];
                 if (appointments.isEmpty) {
-                  return const Center(child: Text('No pending appointments.'));
+                  return const Center(child: Text('No upcoming appointments.'));
                 }
                 return ListView.builder(
                   itemCount: appointments.length,
                   itemBuilder: (context, index) {
-                    final appointmentData = appointments[index].data() as Map<String, dynamic>;
+                    final appointmentData =
+                        appointments[index].data() as Map<String, dynamic>;
                     final appointmentId = appointments[index].id;
-                    final appointmentTime = appointmentData['appointmentTime'] ?? 'Unknown time';
-                    final status = appointmentData['status'] ?? 'pending';
+                    final patientId = appointmentData['userId'];
+                    final appointmentTime = formatAppointmentTime(
+                        appointmentData['appointmentTime']);
+                    final status = "Scheduled";
 
-                    return ListTile(
-                      title: Text('Time: $appointmentTime'),
-                      subtitle: Text('Status: $status'),
-                      trailing: ElevatedButton(
-                        onPressed: () => _acceptAppointment(appointmentId),
-                        child: const Text('Accept'),
+                    return Card(
+                      margin: const EdgeInsets.symmetric(
+                          vertical: 8, horizontal: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-          Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance.collection('services').snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snapshot.hasError) {
-                  return Center(child: Text('Error: ${snapshot.error}'));
-                }
-                final services = snapshot.data?.docs ?? [];
-                if (services.isEmpty) {
-                  return const Center(child: Text('No services available.'));
-                }
-                return ListView.builder(
-                  itemCount: services.length,
-                  itemBuilder: (context, index) {
-                    final serviceData = services[index].data() as Map<String, dynamic>;
-                    final serviceName = serviceData['name'] ?? 'Unknown Service';
-                    final serviceDesc = serviceData['description'] ?? '';
-                    final servicePrice = serviceData['price'] ?? '0';
-                    return ListTile(
-                      title: Text(serviceName),
-                      subtitle: Text('$serviceDesc - \$${servicePrice.toString()}'),
+                      elevation: 3,
+                      child: ListTile(
+                        title: Text('🕒 Time: $appointmentTime',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text('📅 Status: $status'),
+                        leading: const Icon(Icons.calendar_today),
+                        trailing: const Icon(Icons.edit, color: Colors.blue),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => CreatePatientRecordScreen(
+                                appointmentId: appointmentId,
+                                patientId: patientId,
+                                doctorId: _doctorId,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     );
                   },
                 );
@@ -126,4 +112,3 @@ class _DoctorAppointmentScreenState extends State<DoctorAppointmentScreen> {
     );
   }
 }
-

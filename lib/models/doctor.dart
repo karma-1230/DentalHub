@@ -1,9 +1,9 @@
 // doctor_model.dart
 
-import 'user.dart';  // Importing UserModel
+import 'user.dart'; // Importing UserModel
 
 class DoctorModel extends UserModel {
-  final List<String> services;  // List of services the doctor provides
+  final List<String> services; // List of services the doctor provides
 
   DoctorModel({
     required super.id,
@@ -11,17 +11,20 @@ class DoctorModel extends UserModel {
     required super.lName,
     required super.email,
     required super.isDoctor,
+    required super.isAdmin,
     required super.createdAt,
     required super.updatedAt,
     required super.address,
     required super.phoneNumber,
-    required this.services,  // Additional field for services
+    required this.services, // Additional field for services
   });
-
   @override
   Map<String, dynamic> toJson() {
     final data = super.toJson();
-    data['services'] = services;  // Adding the services list
+    print("Selected Services before saving: $services");
+    data['services'] = services;
+    print(
+        "Selected Services before saving: $services"); // No need for extra mapping
     return data;
   }
 
@@ -32,11 +35,16 @@ class DoctorModel extends UserModel {
       lName: json['lName'] ?? '',
       email: json['email'] ?? '',
       phoneNumber: json['phoneNumber'] ?? '',
-      isDoctor: true,
-      createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : DateTime.now(),
-      updatedAt: json['updatedAt'] != null ? DateTime.parse(json['updatedAt']) : DateTime.now(),
+      isDoctor: json['isDoctor'] ?? true,
+      isAdmin: json['isAdmin'] ?? false,
+      createdAt: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'])
+          : DateTime.now(),
+      updatedAt: json['updatedAt'] != null
+          ? DateTime.parse(json['updatedAt'])
+          : DateTime.now(),
       address: json['address'] ?? '',
-      services: List<String>.from(json['services'] ?? []),  // Handling the list of services
+      services: List<String>.from(json['services']), // Proper conversion
     );
   }
 }

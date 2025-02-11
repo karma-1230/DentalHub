@@ -1,6 +1,6 @@
 // patient_model.dart
 
-import 'user.dart';  // Importing UserModel
+import 'user.dart'; // Importing UserModel
 
 class PatientModel extends UserModel {
   final String assignedDoctorId;
@@ -11,6 +11,7 @@ class PatientModel extends UserModel {
     required super.lName,
     required super.email,
     required super.isDoctor,
+    required super.isAdmin,
     required super.createdAt,
     required super.updatedAt,
     required super.address,
@@ -21,7 +22,7 @@ class PatientModel extends UserModel {
   @override
   Map<String, dynamic> toJson() {
     final data = super.toJson();
-    data['assignedDoctorId'] = assignedDoctorId;  
+    data['assignedDoctorId'] = assignedDoctorId;
     return data;
   }
 
@@ -33,10 +34,16 @@ class PatientModel extends UserModel {
       email: json['email'] ?? '',
       phoneNumber: json['phoneNumber'] ?? '',
       isDoctor: false,
-      createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : DateTime.now(),
-      updatedAt: json['updatedAt'] != null ? DateTime.parse(json['updatedAt']) : DateTime.now(),
+      isAdmin: false,
+      createdAt: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'])
+          : DateTime.now(),
+      updatedAt: json['updatedAt'] != null
+          ? DateTime.parse(json['updatedAt'])
+          : DateTime.now(),
       address: json['address'] ?? '',
-      assignedDoctorId: json['assignedDoctorId'] ?? '',  // Handling assigned doctor ID
+      assignedDoctorId:
+          json['assignedDoctorId'] ?? '', // Handling assigned doctor ID
     );
   }
 }

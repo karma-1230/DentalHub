@@ -4,8 +4,6 @@ import 'package:clinic_app1/models/patient.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:clinic_app1/models/appointment.dart';
-import 'package:clinic_app1/screens/doctor_data/edit_patient_record_screen.dart';
 
 class RecordsScreen extends StatefulWidget {
   const RecordsScreen({super.key});
@@ -15,33 +13,72 @@ class RecordsScreen extends StatefulWidget {
 }
 
 class _RecordsScreenState extends State<RecordsScreen> {
-  PatientModel? patientData;
-
+  List<Map<String, dynamic>> patientsWithServices =
+      []; // Stores patients with service names
+  bool isLoading = true;
   @override
   void initState() {
     super.initState();
-    _getPatientData();
+    _fetchPatientsForDoctor();
   }
 
-  Future<void> _getPatientData() async {
+  // Fetch patients with accepted appointments and service names
+  Future<void> _fetchPatientsForDoctor() async {
     final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser != null) {
-      log('Current user: ${currentUser.uid}');
-      try {
-        final userDoc = await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).get();
-        if (userDoc.exists) {
-          log('User document exists');
-          setState(() {
-            patientData = PatientModel.fromJson(userDoc.data()!);
-          });
-        } else {
-          log('User document does not exist');
+    if (currentUser == null) {
+      log('No doctor is logged in');
+      return;
+    }
+
+    log('Current doctor: ${currentUser.uid}');
+    try {
+      // Query appointments where the doctorId matches the logged-in user and status is "Accepted"
+      final querySnapshot = await FirebaseFirestore.instance
+          .collection('appointments')
+          .where('doctorId', isEqualTo: currentUser.uid)
+          .where('status', isEqualTo: 'Accepted')
+          .get();
+
+      if (querySnapshot.docs.isNotEmpty) {
+        List<Map<String, dynamic>> fetchedPatients = [];
+
+        for (var doc in querySnapshot.docs) {
+          final appointmentData = doc.data();
+          final patientId = appointmentData['userId'];
+          final serviceId = appointmentData['serviceId'];
+
+          // Fetch patient details
+          final patientDoc = await FirebaseFirestore.instance
+              .collection(
+                  'users') // Ensure your Firestore has a 'patients' collection
+              .doc(patientId)
+              .get();
+
+          // Fetch service name
+          final serviceDoc = await FirebaseFirestore.instance
+              .collection('services')
+              .doc(serviceId)
+              .get();
+
+          if (patientDoc.exists && serviceDoc.exists) {
+            fetchedPatients.add({
+              'patient': PatientModel.fromJson(patientDoc.data()!),
+              'serviceName': serviceDoc.data()?['name'] ?? 'Unknown Service',
+            });
+          }
         }
-      } catch (e) {
-        log('Error fetching user data: $e');
+
+        setState(() {
+          patientsWithServices = fetchedPatients;
+          isLoading = false;
+        });
+
+        log('Patients retrieved: ${patientsWithServices.length}');
+      } else {
+        log('No accepted appointments found for this doctor');
       }
-    } else {
-      log('No current user logged in');
+    } catch (e) {
+      log('Error fetching patients: $e');
     }
   }
 
@@ -52,98 +89,51 @@ class _RecordsScreenState extends State<RecordsScreen> {
         title: const Text("Patient Records"),
         centerTitle: true,
       ),
-      body: patientData == null
+      body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildPatientInfoCard(),
-                  const SizedBox(height: 20),
-                  _buildAppointmentsList(),
+                  const Text(
+                    'Assigned Patients:',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 10),
+                  patientsWithServices.isEmpty
+                      ? Text("No Patients under your care at the moment")
+                      : _buildPatientsList(),
                 ],
               ),
             ),
     );
   }
 
-  Widget _buildPatientInfoCard() {
-    return Card(
-      elevation: 5,
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Name: ${patientData?.fullName ?? 'Loading...'}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            Text('Email: ${patientData?.email ?? 'Loading...'}'),
-            const SizedBox(height: 10),
-            Text('Role: ${patientData?.isDoctor == true ? 'Doctor' : 'Patient'}'),
-            const SizedBox(height: 10),
-            Text('Contact: ${patientData?.phoneNumber ?? 'Not available'}'),
-            const SizedBox(height: 10),
-            Text('Address: ${patientData?.address ?? 'Not available'}'),
-            const SizedBox(height: 20),
-            ElevatedButton(
-                onPressed: () {
-                  Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (context) => EditPatientRecordScreen(patientData: patientData!)));
-                },
-                child: const Text('Edit Profile')),
-          ],
-        ),
-      ),
-    );
-  }
+  // Display the list of patients assigned to the doctor along with service name
+  Widget _buildPatientsList() {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: patientsWithServices.length,
+      itemBuilder: (context, index) {
+        final patientData = patientsWithServices[index];
+        final patient = patientData['patient'] as PatientModel;
+        final serviceName = patientData['serviceName'];
 
-  Widget _buildAppointmentsList() {
-    return FutureBuilder<QuerySnapshot>(
-      future: FirebaseFirestore.instance
-          .collection('appointments')
-          .where('patientId', isEqualTo: FirebaseAuth.instance.currentUser?.uid)
-          .orderBy('appointmentDate', descending: true)
-          .get(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return const Center(child: Text('No appointments found.'));
-        }
-
-        final appointments = snapshot.data!.docs.map((doc) {
-          return Appointment.fromJson(doc.data() as Map<String, dynamic>);
-        }).toList();
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Appointments:', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: appointments.length,
-              itemBuilder: (context, index) {
-                final appointment = appointments[index];
-                return Card(
-                  elevation: 3,
-                  margin: const EdgeInsets.symmetric(vertical: 5),
-                  child: ListTile(
-                    title: Text('Appointment on: ${appointment.appointmentDate.toLocal()}'),
-                    subtitle: Text('Status: ${appointment.status}'),
-                  ),
-                );
-              },
+        return Card(
+          elevation: 5,
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          child: ListTile(
+            title: Text(
+              patient.fullName,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-          ],
+            subtitle: Text(
+              'Service: $serviceName',
+              style: const TextStyle(fontSize: 16),
+            ),
+          ),
         );
       },
     );

@@ -1,10 +1,9 @@
 // ignore_for_file: library_private_types_in_public_api, use_build_context_synchronously
 
+import 'package:clinic_app1/screens/navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clinic_app1/screens/patient_data/patient_home_screen.dart';
-import '../doctor_data/doctor_home_screen.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -45,13 +44,10 @@ class _SignInScreenState extends State<SignInScreen> {
               .get();
 
           if (userDoc.exists) {
-            bool isDoctor = userDoc['isDoctor'] ?? false;
-
-            Navigator.pushReplacement(
+            Navigator.pushAndRemoveUntil(
               context,
-              MaterialPageRoute(
-                builder: (context) => isDoctor ? const DoctorHomeScreen() : const PatientHomeScreen(),
-              ),
+              MaterialPageRoute(builder: (context) => NavigationPage()),
+              (route) => false,
             );
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -79,6 +75,7 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey[200],
       appBar: AppBar(
         title: const Text('Sign In'),
         centerTitle: true,
@@ -93,14 +90,16 @@ class _SignInScreenState extends State<SignInScreen> {
               TextFormField(
                 controller: _emailController,
                 decoration: const InputDecoration(labelText: 'Email'),
-                validator: (value) => value == null || value.isEmpty ? 'Enter an email' : null,
+                validator: (value) =>
+                    value == null || value.isEmpty ? 'Enter an email' : null,
               ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _passwordController,
                 obscureText: true,
                 decoration: const InputDecoration(labelText: 'Password'),
-                validator: (value) => value == null || value.isEmpty ? 'Enter a password' : null,
+                validator: (value) =>
+                    value == null || value.isEmpty ? 'Enter a password' : null,
               ),
               const SizedBox(height: 20),
               _isLoading
@@ -113,20 +112,25 @@ class _SignInScreenState extends State<SignInScreen> {
                       ),
                     ),
               const SizedBox(height: 10),
-                Center(
-                  child: Row(
-                    children: [
-                      Text("Dont have an Account? ",style: TextStyle(decoration: TextDecoration.underline),),
-                      GestureDetector(
-                        onTap: () => Navigator.pushNamed(context, '/signup'),
-                        child: const Text(
-                          'Sign Up Now!',
-                          style: TextStyle(color: Colors.blue, decoration: TextDecoration.underline),
-                        ),
+              Center(
+                child: Row(
+                  children: [
+                    Text(
+                      "Dont have an Account? ",
+                      style: TextStyle(decoration: TextDecoration.underline),
+                    ),
+                    GestureDetector(
+                      onTap: () => Navigator.pushNamed(context, '/signup'),
+                      child: const Text(
+                        'Sign Up Now!',
+                        style: TextStyle(
+                            color: Colors.blue,
+                            decoration: TextDecoration.underline),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
+              ),
             ],
           ),
         ),

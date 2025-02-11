@@ -4,6 +4,7 @@ class UserModel {
   final String lName;
   final String email;
   final bool isDoctor;
+  final bool isAdmin;
   final DateTime createdAt;
   final DateTime updatedAt;
   final String address;
@@ -15,6 +16,7 @@ class UserModel {
     required this.lName,
     required this.email,
     required this.isDoctor,
+    required this.isAdmin,
     required this.createdAt,
     required this.updatedAt,
     required this.address,
@@ -28,6 +30,7 @@ class UserModel {
       'lName': lName,
       'email': email,
       'isDoctor': isDoctor,
+      'isAdmin': isAdmin,
       'createdAt': createdAt.toIso8601String(), // Convert DateTime to String
       'updatedAt': updatedAt.toIso8601String(), // Convert DateTime to String
       'address': address,
@@ -37,15 +40,20 @@ class UserModel {
 
   static UserModel fromJson(Map<String, dynamic> json) {
     return UserModel(
-      id: json['id'] ?? '',  // Default to empty string if null
-      fName: json['fName'] ?? '',  // Default to empty string if null
-      lName: json['lName'] ?? '',  // Default to empty string if null
-      email: json['email'] ?? '',  // Default to empty string if null
-      phoneNumber: json['phoneNumber'] ?? '',  // Default to empty string if null
-      isDoctor: json['isDoctor'] ?? false,  // Default to false if null
-      createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : DateTime.now(),  // Default to current time if null
-      updatedAt: json['updatedAt'] != null ? DateTime.parse(json['updatedAt']) : DateTime.now(),  // Default to current time if null
-      address: json['address'] ?? '',  // Default to empty string if null
+      id: json['id'] ?? '', // Default to empty string if null
+      fName: json['fName'] ?? '', // Default to empty string if null
+      lName: json['lName'] ?? '', // Default to empty string if null
+      email: json['email'] ?? '', // Default to empty string if null
+      phoneNumber: json['phoneNumber'] ?? '', // Default to empty string if null
+      isDoctor: json['isDoctor'] ?? false,
+      isAdmin: json['isDoctor'] ?? false, // Default to false if null
+      createdAt: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'])
+          : DateTime.now(), // Default to current time if null
+      updatedAt: json['updatedAt'] != null
+          ? DateTime.parse(json['updatedAt'])
+          : DateTime.now(), // Default to current time if null
+      address: json['address'] ?? '', // Default to empty string if null
     );
   }
 

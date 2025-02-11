@@ -6,8 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clinic_app1/models/user.dart';
 import 'package:clinic_app1/screens/reports_screen.dart';
-import 'appointment_screen.dart';
-
+import 'services.dart';
 
 class PatientHomeScreen extends StatefulWidget {
   const PatientHomeScreen({super.key});
@@ -19,7 +18,7 @@ class PatientHomeScreen extends StatefulWidget {
 class _PatientHomeScreenState extends State<PatientHomeScreen> {
   UserModel? userModel;
   String? assignedDoctorId;
-  bool _isLoading = true;  // State to manage loading
+  bool _isLoading = true; // State to manage loading
 
   @override
   void initState() {
@@ -37,12 +36,15 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
 
     log("Fetching user details for: ${currentUser.uid}");
     try {
-      final userDoc = await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).get();
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .get();
       if (userDoc.exists) {
         setState(() {
           userModel = UserModel.fromJson(userDoc.data()!);
           assignedDoctorId = userDoc.data()?['assignedDoctorId'] as String?;
-          _isLoading = false;  // Data fetched, stop loading
+          _isLoading = false; // Data fetched, stop loading
         });
 
         log("User details fetched: ${userModel?.toJson()}");
@@ -59,7 +61,10 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Patient Home'), centerTitle: true),
+        appBar: AppBar(
+          title: const Text('Patient Home'),
+          centerTitle: true,
+        ),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
@@ -68,15 +73,6 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
       appBar: AppBar(
         title: const Text('Patient Home'),
         centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.exit_to_app),
-            onPressed: () async {
-              await FirebaseAuth.instance.signOut();
-              Navigator.pushReplacementNamed(context, '/signin');
-            },
-          ),
-        ],
       ),
       body: _buildPatientHome(),
     );
@@ -87,9 +83,17 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
       padding: const EdgeInsets.all(16.0),
       child: ListView(
         children: [
-          _buildCard('View My Reports', Icons.document_scanner, () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ReportsScreen()))),
-          _buildCard('Book Appointments', Icons.book_online, _navigateToAppointments),
-          _buildCard('Track My Health Metrics', Icons.health_and_safety, _showHealthMetricsDialog),
+          _buildCard(
+              'View My Reports',
+              Icons.document_scanner,
+              () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const ReportsScreen()))),
+          _buildCard(
+              'Book Appointments', Icons.book_online, _navigateToAppointments),
+          _buildCard('Track My Health Metrics', Icons.health_and_safety,
+              _showHealthMetricsDialog),
         ],
       ),
     );
@@ -112,7 +116,9 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => ServiceListScreen(),
+        builder: (context) => ServiceListScreen(
+          title: "Select A ServiceS",
+        ),
       ),
     );
   }
@@ -123,7 +129,11 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Health Metrics'),
         content: const Text('This feature will be available soon.'),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'))
+        ],
       ),
     );
   }

@@ -1,8 +1,8 @@
 // admin_home_screen.dart
+import 'package:clinic_app1/screens/admin/admin_manage_doctors_screen.dart';
+import 'package:clinic_app1/screens/admin/manage_appointments.dart';
 import 'package:flutter/material.dart';
-import 'admin_manage_screen.dart';
 import 'service_manage_screen.dart';
-import 'admin_manage_doctors_screen.dart'; // Import the new page
 
 class AdminHomeScreen extends StatelessWidget {
   const AdminHomeScreen({super.key});
@@ -23,7 +23,7 @@ class AdminHomeScreen extends StatelessWidget {
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => const AdminManageDoctorsScreen()),
+                  MaterialPageRoute(builder: (_) => ManageDoctorsPage()),
                 );
               },
               child: const Text('Manage Doctors'),
@@ -33,17 +33,19 @@ class AdminHomeScreen extends StatelessWidget {
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => const AdminManageScreen()),
+                  MaterialPageRoute(
+                      builder: (context) => ManageAppointmentsScreen()),
                 );
               },
-              child: const Text('Manage Admins'),
+              child: const Text('Manage Appointments'),
             ),
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (context) => const ServiceManageScreen()),
+                  MaterialPageRoute(
+                      builder: (context) => const ServiceManageScreen()),
                 );
               },
               child: const Text('Manage Services'),

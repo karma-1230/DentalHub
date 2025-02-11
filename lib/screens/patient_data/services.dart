@@ -4,13 +4,15 @@ import 'package:clinic_app1/util/service_card.dart';
 import 'package:clinic_app1/models/service.dart';
 
 class ServiceListScreen extends StatelessWidget {
-  const ServiceListScreen({super.key});
+  final String title;
+
+  const ServiceListScreen({super.key, required this.title});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Available Services'),
+        title: Text(title),
         centerTitle: true,
       ),
       body: FutureBuilder<QuerySnapshot>(
@@ -25,7 +27,8 @@ class ServiceListScreen extends StatelessWidget {
           }
 
           final services = snapshot.data!.docs
-              .map((doc) => ServiceModel.fromMap(doc.data() as Map<String, dynamic>))
+              .map((doc) =>
+                  ServiceModel.fromMap(doc.data() as Map<String, dynamic>))
               .toList();
 
           return ListView.builder(

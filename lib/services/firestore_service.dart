@@ -1,8 +1,8 @@
 import 'dart:developer';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clinic_app1/models/user.dart';
-import 'package:clinic_app1/models/patient.dart';  // Import PatientModel
-import 'package:clinic_app1/models/doctor.dart';   // Import DoctorModel
+import 'package:clinic_app1/models/patient.dart'; // Import PatientModel
+import 'package:clinic_app1/models/doctor.dart'; // Import DoctorModel
 import 'package:clinic_app1/models/appointment.dart';
 import 'package:clinic_app1/models/health_metric.dart';
 import 'package:clinic_app1/models/message.dart';
@@ -22,11 +22,12 @@ class FirestoreService {
         lName: user.lName,
         email: user.email,
         isDoctor: user.isDoctor,
+        isAdmin: user.isAdmin,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
         address: user.address,
         phoneNumber: user.phoneNumber,
-        services: [],  // Initially, no services
+        services: [], // Initially, no services
       );
       await _db.collection('doctors').doc(user.id).set(doctor.toJson());
     } else {
@@ -37,11 +38,12 @@ class FirestoreService {
         lName: user.lName,
         email: user.email,
         isDoctor: user.isDoctor,
+        isAdmin: user.isAdmin,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
         address: user.address,
         phoneNumber: user.phoneNumber,
-        assignedDoctorId: '',  // Initially no assigned doctor
+        assignedDoctorId: '', // Initially no assigned doctor
       );
       await _db.collection('patients').doc(user.id).set(patient.toJson());
     }
@@ -49,7 +51,10 @@ class FirestoreService {
 
   // Add Appointment
   Future<void> addAppointment(Appointment appointment) async {
-    await _db.collection('appointments').doc(appointment.id).set(appointment.toJson());
+    await _db
+        .collection('appointments')
+        .doc(appointment.id)
+        .set(appointment.toJson());
   }
 
   // Add Health Metric
@@ -80,7 +85,11 @@ class FirestoreService {
   // Add Dental Services
   Future<void> addDentalService() async {
     // Fetch the first doctor from the users collection
-    final doctorSnapshot = await _db.collection('users').where('isDoctor', isEqualTo: true).limit(1).get();
+    final doctorSnapshot = await _db
+        .collection('users')
+        .where('isDoctor', isEqualTo: true)
+        .limit(1)
+        .get();
     if (doctorSnapshot.docs.isEmpty) {
       log('No doctor found.');
       return;
@@ -89,7 +98,8 @@ class FirestoreService {
 
   // Fetch User by UID
   Future<UserModel?> getUserByUID(String uid) async {
-    final snapshot = await _db.collection('users').where('id', isEqualTo: uid).get();
+    final snapshot =
+        await _db.collection('users').where('id', isEqualTo: uid).get();
     if (snapshot.docs.isNotEmpty) {
       return UserModel.fromJson(snapshot.docs.first.data());
     }

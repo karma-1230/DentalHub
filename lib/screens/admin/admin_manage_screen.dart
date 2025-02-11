@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AdminManageScreen extends StatefulWidget {
-  const AdminManageScreen({Key? key}) : super(key: key);
+  const AdminManageScreen({super.key});
 
   @override
   _AdminManageScreenState createState() => _AdminManageScreenState();

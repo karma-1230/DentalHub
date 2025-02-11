@@ -1,7 +1,9 @@
+import 'package:clinic_app1/screens/admin/admin_home_screen.dart';
+import 'package:clinic_app1/screens/admin/manage_appointments.dart';
 import 'package:clinic_app1/screens/doctor_data/doctor_home_screen.dart';
+import 'package:clinic_app1/screens/patient_data/my_appoinments.dart';
 import 'package:clinic_app1/screens/patient_data/patient_home_screen.dart';
 import 'package:clinic_app1/screens/doctor_data/doctor_appointment_screen.dart';
-import 'package:clinic_app1/screens/patient_data/appointment_screen.dart';
 import 'package:clinic_app1/screens/profile_screen.dart';
 import 'package:clinic_app1/screens/settings.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -19,6 +21,7 @@ class _NavigationPageState extends State<NavigationPage> {
   int _currentIndex = 0;
   bool _isLoading = true;
   bool isDoctor = false;
+  bool isAdmin = false;
   String userName = "User";
 
   @override
@@ -31,11 +34,16 @@ class _NavigationPageState extends State<NavigationPage> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     try {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
       final data = doc.data();
       if (data != null) {
         setState(() {
-          isDoctor = data['isDoctor'] ?? false;
+          isAdmin = data['isAdmin'] ?? false; // Ensure it's a boolean check
+          isDoctor =
+              data['isDoctor'] ?? false; // Doctor check only if not admin
           userName = data['name'] ?? "User";
           _isLoading = false;
         });
@@ -49,10 +57,22 @@ class _NavigationPageState extends State<NavigationPage> {
 
   List<Widget> get _pages {
     return [
-      // Home page depends on user role.
-      isDoctor ? const DoctorHomeScreen() : const PatientHomeScreen(),
-      // Appointment screen: use DoctorAppointmentScreen for doctors, AppointmentScreen for patients.
-      isDoctor ? const DoctorAppointmentScreen() : const ServiceListScreen(),
+      // Determine the correct home screen based on role
+      if (isAdmin)
+        const AdminHomeScreen()
+      else if (isDoctor)
+        const DoctorHomeScreen()
+      else
+        const PatientHomeScreen(),
+
+      // Appointment screen: use DoctorAppointmentScreen for doctors, ServiceListScreen for patients.
+      if (isDoctor)
+        const DoctorAppointmentScreen()
+      else if (isAdmin)
+        ManageAppointmentsScreen()
+      else
+        const PatientAppointmentsScreen(),
+
       const ProfileScreen(),
     ];
   }
@@ -78,9 +98,10 @@ class _NavigationPageState extends State<NavigationPage> {
               title: const Text("Settings"),
               onTap: () {
                 Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => SettingsPage(userName: userName)),
-                );
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => SettingsPage(),
+                    ));
               },
             ),
           ],

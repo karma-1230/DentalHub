@@ -1,9 +1,9 @@
 // ignore_for_file: library_private_types_in_public_api, use_build_context_synchronously
 
+import 'package:clinic_app1/screens/navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clinic_app1/screens/patient_data/patient_home_screen.dart';
 import 'package:clinic_app1/models/user.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -59,10 +59,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
           fName: _firstNameController.text.trim(),
           lName: _lastNameController.text.trim(),
           isDoctor: false,
+          isAdmin: false,
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
           address: _addressController.text.trim(),
-          phoneNumber: _phoneNumberController.text.trim(), // Pass phone number here
+          phoneNumber:
+              _phoneNumberController.text.trim(), // Pass phone number here
         );
 
         await FirebaseFirestore.instance
@@ -70,9 +72,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
             .doc(newUser.id)
             .set(newUser.toJson());
 
-        Navigator.pushReplacement(
+        Navigator.pushAndRemoveUntil(
           context,
-          MaterialPageRoute(builder: (context) => const PatientHomeScreen()),
+          MaterialPageRoute(builder: (context) => const NavigationPage()),
+          (route) => false,
         );
       } catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -111,6 +114,43 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 // Other fields...
                 const SizedBox(height: 10),
                 TextFormField(
+                  controller: _emailController, // Add phone number field
+                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                  validator: (value) =>
+                      value!.isEmpty ? 'Enter your phone number' : null,
+                ),
+                TextFormField(
+                  controller: _passwordController, // Add phone number field
+                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                  validator: (value) =>
+                      value!.isEmpty ? 'Enter your phone number' : null,
+                ),
+                TextFormField(
+                  controller:
+                      _confirmPasswordController, // Add phone number field
+                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                  validator: (value) =>
+                      value!.isEmpty ? 'Enter your phone number' : null,
+                ),
+                TextFormField(
+                  controller: _firstNameController, // Add phone number field
+                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                  validator: (value) =>
+                      value!.isEmpty ? 'Enter your phone number' : null,
+                ),
+                TextFormField(
+                  controller: _lastNameController, // Add phone number field
+                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                  validator: (value) =>
+                      value!.isEmpty ? 'Enter your phone number' : null,
+                ),
+                TextFormField(
+                  controller: _addressController, // Add phone number field
+                  decoration: const InputDecoration(labelText: 'Phone Number'),
+                  validator: (value) =>
+                      value!.isEmpty ? 'Enter your phone number' : null,
+                ),
+                TextFormField(
                   controller: _phoneNumberController, // Add phone number field
                   decoration: const InputDecoration(labelText: 'Phone Number'),
                   validator: (value) =>
@@ -130,12 +170,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 Center(
                   child: Row(
                     children: [
-                      Text("Already have an account? ", style: TextStyle(decoration: TextDecoration.underline)),
+                      Text("Already have an account? ",
+                          style:
+                              TextStyle(decoration: TextDecoration.underline)),
                       GestureDetector(
                         onTap: () => Navigator.pushNamed(context, '/signin'),
                         child: const Text(
                           'Sign In',
-                          style: TextStyle(color: Colors.blue, decoration: TextDecoration.underline),
+                          style: TextStyle(
+                              color: Colors.blue,
+                              decoration: TextDecoration.underline),
                         ),
                       ),
                     ],
