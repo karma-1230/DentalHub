@@ -1,5 +1,4 @@
-// ignore_for_file: library_private_types_in_public_api, use_build_context_synchronously
-
+// signup_screen2.dart (The new screen for email/password):
 import 'package:clinic_app1/screens/navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -7,7 +6,20 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clinic_app1/models/user.dart';
 
 class SignUpScreen extends StatefulWidget {
-  const SignUpScreen({super.key});
+  final String firstName;
+  final String lastName;
+  final String address;
+  final String phoneNumber;
+  final String gender;
+
+  const SignUpScreen({
+    super.key,
+    required this.firstName,
+    required this.lastName,
+    required this.address,
+    required this.phoneNumber,
+    required this.gender,
+  });
 
   @override
   _SignUpScreenState createState() => _SignUpScreenState();
@@ -18,10 +30,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
   late TextEditingController _emailController;
   late TextEditingController _passwordController;
   late TextEditingController _confirmPasswordController;
-  late TextEditingController _firstNameController;
-  late TextEditingController _lastNameController;
-  late TextEditingController _addressController;
-  late TextEditingController _phoneNumberController; // Add this
 
   bool _isLoading = false;
 
@@ -31,10 +39,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _emailController = TextEditingController();
     _passwordController = TextEditingController();
     _confirmPasswordController = TextEditingController();
-    _firstNameController = TextEditingController();
-    _lastNameController = TextEditingController();
-    _addressController = TextEditingController();
-    _phoneNumberController = TextEditingController(); // Initialize this
+  }
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
   }
 
   Future<void> _signUp() async {
@@ -54,22 +66,22 @@ class _SignUpScreenState extends State<SignUpScreen> {
         );
 
         UserModel newUser = UserModel(
-          id: userCredential.user!.uid,
+          id: userCredential.user!.uid, // Use the UID from Firebase Auth
           email: _emailController.text.trim(),
-          fName: _firstNameController.text.trim(),
-          lName: _lastNameController.text.trim(),
+          fName: widget.firstName,
+          lName: widget.lastName,
+          gender: widget.gender,
           isDoctor: false,
           isAdmin: false,
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
-          address: _addressController.text.trim(),
-          phoneNumber:
-              _phoneNumberController.text.trim(), // Pass phone number here
+          address: widget.address,
+          phoneNumber: widget.phoneNumber,
         );
 
         await FirebaseFirestore.instance
             .collection('users')
-            .doc(newUser.id)
+            .doc(newUser.id) // Use the UID as the document ID
             .set(newUser.toJson());
 
         Navigator.pushAndRemoveUntil(
@@ -88,98 +100,68 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
-    _firstNameController.dispose();
-    _lastNameController.dispose();
-    _addressController.dispose();
-    _phoneNumberController.dispose(); // Dispose the controller
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sign Up'), centerTitle: true),
+      resizeToAvoidBottomInset: false,
+      appBar: AppBar(
+      ),
       body: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.symmetric(horizontal: 30.0, vertical: 20),
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Other fields...
+                const Text(
+                  "Enter your details to Sign-up",
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 100),
+                _buildTextField(_emailController, 'Email',
+                    keyboardType: TextInputType.emailAddress,prefixIcon:Icon(Icons.email)),
                 const SizedBox(height: 10),
-                TextFormField(
-                  controller: _emailController, // Add phone number field
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Enter your phone number' : null,
-                ),
-                TextFormField(
-                  controller: _passwordController, // Add phone number field
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Enter your phone number' : null,
-                ),
-                TextFormField(
-                  controller:
-                      _confirmPasswordController, // Add phone number field
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Enter your phone number' : null,
-                ),
-                TextFormField(
-                  controller: _firstNameController, // Add phone number field
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Enter your phone number' : null,
-                ),
-                TextFormField(
-                  controller: _lastNameController, // Add phone number field
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Enter your phone number' : null,
-                ),
-                TextFormField(
-                  controller: _addressController, // Add phone number field
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Enter your phone number' : null,
-                ),
-                TextFormField(
-                  controller: _phoneNumberController, // Add phone number field
-                  decoration: const InputDecoration(labelText: 'Phone Number'),
-                  validator: (value) =>
-                      value!.isEmpty ? 'Enter your phone number' : null,
-                ),
+                _buildTextField(_passwordController, 'Password',
+                    obscureText: true,prefixIcon:Icon(Icons.password)),
                 const SizedBox(height: 10),
+                _buildTextField(_confirmPasswordController, 'Confirm Password',
+                    obscureText: true,prefixIcon:Icon(Icons.password) ),
+                const SizedBox(height: 20),
                 _isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : SizedBox(
+                        height: 59,
                         width: double.infinity,
                         child: ElevatedButton(
+                          style: ButtonStyle(
+                              backgroundColor: WidgetStateProperty.all<Color>(
+                                  Colors.purple)),
                           onPressed: _signUp,
-                          child: const Text('Sign Up'),
+                          child: const Text(
+                            'Sign Up',
+                            style: TextStyle(
+                                color: Color.fromARGB(255, 255, 255, 255),
+                                fontSize: 20),
+                          ),
                         ),
                       ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 150), // Spacing after the button
                 Center(
                   child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text("Already have an account? ",
-                          style:
-                              TextStyle(decoration: TextDecoration.underline)),
+                      const Text(
+                        "Already have an account? ",
+                        style: TextStyle(fontWeight: FontWeight.w500),
+                      ),
                       GestureDetector(
                         onTap: () => Navigator.pushNamed(context, '/signin'),
                         child: const Text(
                           'Sign In',
                           style: TextStyle(
-                              color: Colors.blue,
-                              decoration: TextDecoration.underline),
+                            color: Colors.purple,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
@@ -190,6 +172,25 @@ class _SignUpScreenState extends State<SignUpScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildTextField(TextEditingController controller, String label,
+      {bool obscureText = false, TextInputType? keyboardType, Widget? prefixIcon}) {
+    return TextFormField(
+      controller: controller,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        prefixIcon: prefixIcon,
+        hintText: label,
+        filled: true,
+        fillColor: Colors.grey[300],
+        border: const OutlineInputBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14))),
+      ),
+      validator: (value) =>
+          value == null || value.isEmpty ? 'Enter $label' : null,
     );
   }
 }

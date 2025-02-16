@@ -1,15 +1,12 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'dart:developer';
+import 'package:clinic_app1/screens/reports_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clinic_app1/models/user.dart';
-import 'package:clinic_app1/screens/auth_screens/sign_in_screen.dart';
-import 'package:clinic_app1/screens/admin/admin_home_screen.dart';
 import 'package:clinic_app1/screens/doctor_data/records_screen.dart';
-import 'package:clinic_app1/screens/reports_screen.dart';
-import 'package:clinic_app1/util/blog_card.dart';
 
 class DoctorHomeScreen extends StatefulWidget {
   const DoctorHomeScreen({super.key});
@@ -21,7 +18,6 @@ class DoctorHomeScreen extends StatefulWidget {
 class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
   UserModel? userModel;
   bool _isLoading = true;
-  final String adminUid = "RjjPB98SkRPa6EJaxEwQlH6tJ2p1";
 
   @override
   void initState() {
@@ -52,165 +48,136 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     return Scaffold(
+      backgroundColor: Color(0xff663399),
       appBar: AppBar(
-        title: const Text('Doctor Home'),
+        title: const Text("Bukhari's Dentesthetica"),
         centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.exit_to_app),
-            onPressed: () async {
-              await FirebaseAuth.instance.signOut();
-              Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const SignInScreen()));
-            },
-          ),
-        ],
+        leading: const ImageIcon(AssetImage('assets/images/logo.png')),
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Stack(
           children: [
-            const SizedBox(height: 16),
-            _buildOptionsRow(),
-            const SizedBox(height: 24),
-            _buildBlogSection(title: "Medical Services Blogs", dummyBlogs: _dummyMedicalBlogs()),
-            const SizedBox(height: 24),
-            _buildBlogSection(title: "Doctors Blogs", dummyBlogs: _dummyDoctorBlogs()),
+            Container(
+              decoration: const BoxDecoration(
+                 borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(10),
+                    topRight: Radius.circular(10),
+                  ),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xff8968CD), Color(0xff663399)],
+                ),
+              ),
+            ),
+            Column(
+              children: [
+                // First container (Header)
+                Container(
+                  height: 200,
+                  width: double.infinity,
+                  padding: const EdgeInsets.only(top: 40, left: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Text("Homepage", style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: Colors.white)),
+                      SizedBox(height: 10),
+                      Text("Welcome to your dashboard", style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Colors.white)),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(30),
+                        topRight: Radius.circular(30),
+                      ),
+                    ),
+                    child: SingleChildScrollView(
+                      child: buildOptionsColumn(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildOptionsRow() {
-  List<Map<String, dynamic>> options = [
-    {
-      'title': 'Patient \nRecords',
-      'icon': Icons.people,
-      'onTap': () => Navigator.push(context, MaterialPageRoute(builder: (context) => const RecordsScreen()))
-    },
-    {
-      'title': 'Upload \nReports',
-      'icon': Icons.upload,
-      'onTap': () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ReportsScreen()))
-    },
-    {
-      'title': 'Analytics \n.',
-      'icon': Icons.bar_chart,
-      'onTap': _showAnalyticsDialog
-    },
-  ];
-
-  if (userModel != null && userModel!.id == adminUid) {
-    options.add({
-      'title': 'Admin \nPanel',
-      'icon': Icons.admin_panel_settings,
-      'onTap': () => Navigator.push(context, MaterialPageRoute(builder: (context) => const AdminHomeScreen()))
-    });
-  }
-
-  return Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 25),
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: options.map((option) {
-          return GestureDetector(
-            onTap: option['onTap'],
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.blue.shade100,
-                  ),
-                  child: Icon(option['icon'], size: 30, color: Colors.blue),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: 80, // Ensures text wraps properly
-                  child: Text(
-                    option['title'],
-                    style: const TextStyle(fontSize: 14),
-                    textAlign: TextAlign.center, // Centers the text
-                  ),
-                ),
-              ],
+  Widget buildOptionCard({
+    required String title,
+    required String description,
+    required String imagePath,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 150,
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        decoration: BoxDecoration(
+          color: const Color(0xff663399),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 35,
+              backgroundColor: Colors.white.withValues(alpha: 0.2),
+              child: ImageIcon(AssetImage(imagePath), size: 40, color: Colors.white),
             ),
-          );
-        }).toList(),
-      ),
-    ),
-  );
-}
-
-  Widget _buildBlogSection({required String title, required List<Map<String, dynamic>> dummyBlogs}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              TextButton(
-                onPressed: () {},
-                child: const Text('View All'),
+            const SizedBox(width: 30),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    description,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 150,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: dummyBlogs.length,
-            itemBuilder: (context, index) {
-              final blog = dummyBlogs[index];
-              return Padding(
-                padding: const EdgeInsets.only(left: 16),
-                child: BlogCard(
-                  title: blog['title'],
-                  icon: blog['icon'],
-                  onTap: () {},
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  List<Map<String, dynamic>> _dummyMedicalBlogs() {
-    return [
-      {'title': 'Cardiology Advances', 'icon': Icons.favorite},
-      {'title': 'Oncology Breakthroughs', 'icon': Icons.local_hospital},
-      {'title': 'Pediatrics Innovations', 'icon': Icons.child_care},
-    ];
-  }
-
-  List<Map<String, dynamic>> _dummyDoctorBlogs() {
-    return [
-      {'title': 'Interview with Dr. Smith', 'icon': Icons.person},
-      {'title': 'A Day in the Life', 'icon': Icons.access_time},
-      {'title': 'Work-Life Balance', 'icon': Icons.work},
-    ];
-  }
-
-  void _showAnalyticsDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Analytics'),
-        content: const Text('This feature will be available soon.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
-        ],
-      ),
+  // Usage
+  Widget buildOptionsColumn(BuildContext context) {
+    return Column(
+      children: [
+        buildOptionCard(
+          title: "Patient Records",
+          description: "A complete history of your patients, all in one place.",
+          imagePath: "assets/images/patient.png",
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const RecordsScreen())),
+        ),
+        const SizedBox(height: 30),
+        buildOptionCard(
+          title: "Upload Reports",
+          description: "Securely upload and manage patient reports with ease.",
+          imagePath: "assets/images/report.png",
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ReportsScreen())),
+        ),
+      ],
     );
   }
 }

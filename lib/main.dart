@@ -4,8 +4,7 @@ import 'package:clinic_app1/screens/patient_data/patient_home_screen.dart';
 import 'package:clinic_app1/screens/doctor_data/records_screen.dart';
 import 'package:clinic_app1/screens/reports_screen.dart';
 import 'package:clinic_app1/screens/auth_screens/sign_in_screen.dart';
-import 'package:clinic_app1/screens/auth_screens/sign_up_screen.dart';
-import 'package:clinic_app1/screens/settings.dart';
+import 'package:clinic_app1/screens/profile/settings.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -30,7 +29,6 @@ class MyApp extends StatelessWidget {
       routes: {
         '/dHome': (context) => DoctorHomeScreen(),
         '/pHome': (context) => PatientHomeScreen(),
-        '/signup': (context) => SignUpScreen(),
         '/signin': (context) => SignInScreen(),
         '/reports': (context) => ReportsScreen(),
         '/records': (context) => RecordsScreen(),

@@ -1,5 +1,7 @@
 // doctor_model.dart
 
+import 'dart:developer';
+
 import 'user.dart'; // Importing UserModel
 
 class DoctorModel extends UserModel {
@@ -10,6 +12,7 @@ class DoctorModel extends UserModel {
     required super.fName,
     required super.lName,
     required super.email,
+    required super.gender,
     required super.isDoctor,
     required super.isAdmin,
     required super.createdAt,
@@ -21,9 +24,9 @@ class DoctorModel extends UserModel {
   @override
   Map<String, dynamic> toJson() {
     final data = super.toJson();
-    print("Selected Services before saving: $services");
+    log("Selected Services before saving: $services");
     data['services'] = services;
-    print(
+    log(
         "Selected Services before saving: $services"); // No need for extra mapping
     return data;
   }
@@ -34,6 +37,7 @@ class DoctorModel extends UserModel {
       fName: json['fName'] ?? '',
       lName: json['lName'] ?? '',
       email: json['email'] ?? '',
+      gender: json['gender'] ?? 'not specified',
       phoneNumber: json['phoneNumber'] ?? '',
       isDoctor: json['isDoctor'] ?? true,
       isAdmin: json['isAdmin'] ?? false,

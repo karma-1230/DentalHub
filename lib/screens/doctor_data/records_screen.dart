@@ -13,9 +13,9 @@ class RecordsScreen extends StatefulWidget {
 }
 
 class _RecordsScreenState extends State<RecordsScreen> {
-  List<Map<String, dynamic>> patientsWithServices =
-      []; // Stores patients with service names
+  List<Map<String, dynamic>> patientsWithServices = [];
   bool isLoading = true;
+
   @override
   void initState() {
     super.initState();
@@ -27,6 +27,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) {
       log('No doctor is logged in');
+      setState(() {
+        isLoading = false;
+      });
       return;
     }
 
@@ -49,8 +52,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
 
           // Fetch patient details
           final patientDoc = await FirebaseFirestore.instance
-              .collection(
-                  'users') // Ensure your Firestore has a 'patients' collection
+              .collection('users')
               .doc(patientId)
               .get();
 
@@ -76,45 +78,23 @@ class _RecordsScreenState extends State<RecordsScreen> {
         log('Patients retrieved: ${patientsWithServices.length}');
       } else {
         log('No accepted appointments found for this doctor');
+        setState(() {
+          isLoading = false;
+        });
       }
     } catch (e) {
       log('Error fetching patients: $e');
+      setState(() {
+        isLoading = false;
+      });
     }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Patient Records"),
-        centerTitle: true,
-      ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Assigned Patients:',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 10),
-                  patientsWithServices.isEmpty
-                      ? Text("No Patients under your care at the moment")
-                      : _buildPatientsList(),
-                ],
-              ),
-            ),
-    );
   }
 
   // Display the list of patients assigned to the doctor along with service name
   Widget _buildPatientsList() {
     return ListView.builder(
       shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
+      physics: const BouncingScrollPhysics(),
       itemCount: patientsWithServices.length,
       itemBuilder: (context, index) {
         final patientData = patientsWithServices[index];
@@ -124,6 +104,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
         return Card(
           elevation: 5,
           margin: const EdgeInsets.symmetric(vertical: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: ListTile(
             title: Text(
               patient.fullName,
@@ -136,6 +119,65 @@ class _RecordsScreenState extends State<RecordsScreen> {
           ),
         );
       },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      // Use a Stack to build the gradient header and the white content container.
+      body: Stack(
+        children: [
+          // Full-screen gradient background with header text.
+          Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xff8968CD), Color(0xff663399)],
+              ),
+            ),
+            child: const Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: EdgeInsets.only(top: 50),
+                child: Text(
+                  "Patient Records",
+                  style: TextStyle(
+                    fontSize: 25,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // White container with rounded top corners for content.
+          Positioned(
+            top: 120,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.all(16.0),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(30),
+                  topRight: Radius.circular(30),
+                ),
+              ),
+              child: isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : (patientsWithServices.isEmpty
+                      ? const Center(child: Text("No records available."))
+                      : _buildPatientsList()),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

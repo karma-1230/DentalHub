@@ -10,20 +10,27 @@ class ServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      elevation: 0,
       margin: const EdgeInsets.symmetric(vertical: 8.0),
-      child: ListTile(
-        title: Text(service.name),
-        subtitle: Text(service.description),
-        trailing: Text('\$${service.price}'),
-        onTap: () {
-          // Navigate to the create appointment screen with the selected service
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => CreateAppointmentScreen(service: service),
-            ),
-          );
-        },
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.black),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: ListTile(
+          title: Text(service.name),
+          subtitle: Text(service.description),
+          trailing: Text('PKR ${service.price}',style: TextStyle(color: Colors.green),),
+          onTap: () {
+            // Navigate to the create appointment screen with the selected service
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => CreateAppointmentScreen(service: service),
+              ),
+            );
+          },
+        ),
       ),
     );
   }

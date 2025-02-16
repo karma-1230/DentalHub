@@ -3,6 +3,7 @@ class UserModel {
   final String fName;
   final String lName;
   final String email;
+  final String gender;
   final bool isDoctor;
   final bool isAdmin;
   final DateTime createdAt;
@@ -15,6 +16,7 @@ class UserModel {
     required this.fName,
     required this.lName,
     required this.email,
+    required this.gender,
     required this.isDoctor,
     required this.isAdmin,
     required this.createdAt,
@@ -29,6 +31,7 @@ class UserModel {
       'fName': fName,
       'lName': lName,
       'email': email,
+      'gender': gender,
       'isDoctor': isDoctor,
       'isAdmin': isAdmin,
       'createdAt': createdAt.toIso8601String(), // Convert DateTime to String
@@ -44,6 +47,7 @@ class UserModel {
       fName: json['fName'] ?? '', // Default to empty string if null
       lName: json['lName'] ?? '', // Default to empty string if null
       email: json['email'] ?? '', // Default to empty string if null
+      gender: json['gender'] ?? 'Not Specified',
       phoneNumber: json['phoneNumber'] ?? '', // Default to empty string if null
       isDoctor: json['isDoctor'] ?? false,
       isAdmin: json['isDoctor'] ?? false, // Default to false if null

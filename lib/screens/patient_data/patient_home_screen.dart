@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clinic_app1/models/user.dart';
-import 'package:clinic_app1/screens/reports_screen.dart';
+import 'package:clinic_app1/screens/patient_data/reports_screen.dart';
 import 'services.dart';
 
 class PatientHomeScreen extends StatefulWidget {
@@ -17,8 +17,7 @@ class PatientHomeScreen extends StatefulWidget {
 
 class _PatientHomeScreenState extends State<PatientHomeScreen> {
   UserModel? userModel;
-  String? assignedDoctorId;
-  bool _isLoading = true; // State to manage loading
+  bool _isLoading = true;
 
   @override
   void initState() {
@@ -28,31 +27,17 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
 
   Future<void> _getUserDetails() async {
     final currentUser = FirebaseAuth.instance.currentUser;
-
-    if (currentUser == null) {
-      log("No user is currently logged in.");
-      return;
-    }
-
-    log("Fetching user details for: ${currentUser.uid}");
+    if (currentUser == null) return;
     try {
-      final userDoc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(currentUser.uid)
-          .get();
+      final userDoc = await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).get();
       if (userDoc.exists) {
         setState(() {
           userModel = UserModel.fromJson(userDoc.data()!);
-          assignedDoctorId = userDoc.data()?['assignedDoctorId'] as String?;
-          _isLoading = false; // Data fetched, stop loading
+          _isLoading = false;
         });
-
-        log("User details fetched: ${userModel?.toJson()}");
-      } else {
-        log("User document does not exist in Firestore.");
       }
     } catch (e) {
-      log("Error fetching user document: $e");
+      log("Error fetching user details: $e");
       setState(() => _isLoading = false);
     }
   }
@@ -60,81 +45,145 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text('Patient Home'),
-          centerTitle: true,
-        ),
-        body: const Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-
     return Scaffold(
+      backgroundColor: const Color(0xff663399),
       appBar: AppBar(
-        title: const Text('Patient Home'),
+        title: const Text("Bukhari's Dentesthetica"),
         centerTitle: true,
+        leading: const ImageIcon(AssetImage('assets/images/logo.png')),
       ),
-      body: _buildPatientHome(),
+      body: Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Stack(
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(10),
+                  topRight: Radius.circular(10),
+                ),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xff8968CD), Color(0xff663399)],
+                ),
+              ),
+            ),
+            Column(
+              children: [
+                Container(
+                  height: 200,
+                  width: double.infinity,
+                  padding: const EdgeInsets.only(top: 40, left: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      Text("Homepage", style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: Colors.white)),
+                      SizedBox(height: 10),
+                      Text("Welcome to your dashboard", style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Colors.white)),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(30),
+                        topRight: Radius.circular(30),
+                      ),
+                    ),
+                    child: SingleChildScrollView(
+                      child: buildOptionsColumn(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildPatientHome() {
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: ListView(
-        children: [
-          _buildCard(
-              'View My Reports',
-              Icons.document_scanner,
-              () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => const ReportsScreen()))),
-          _buildCard(
-              'Book Appointments', Icons.book_online, _navigateToAppointments),
-          _buildCard('Track My Health Metrics', Icons.health_and_safety,
-              _showHealthMetricsDialog),
-        ],
+  Widget buildOptionCard({
+    required String title,
+    required String description,
+    required String imagePath,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        height: 150,
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+        decoration: BoxDecoration(
+          color: const Color(0xff663399),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 35,
+              backgroundColor: Colors.white.withValues(alpha: 0.2),
+              child: ImageIcon(AssetImage(imagePath), size: 40, color: Colors.white),
+            ),
+            const SizedBox(width: 30),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    description,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildCard(String title, IconData icon, VoidCallback onTap) {
-    return Card(
-      elevation: 5,
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      child: ListTile(
-        onTap: onTap,
-        leading: Icon(icon, size: 40),
-        title: Text(title, style: const TextStyle(fontSize: 18)),
-        trailing: const Icon(Icons.arrow_forward_ios),
-      ),
+  Widget buildOptionsColumn(BuildContext context) {
+    return Column(
+      children: [
+        buildOptionCard(
+          title: "View My Reports",
+          description: "Access and review all your medical reports.",
+          imagePath: "assets/images/report.png",
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ReportsScreen())),
+        ),
+        const SizedBox(height: 30),
+        buildOptionCard(
+          title: "Book Appointments",
+          description: "Schedule an appointment with your doctor.",
+          imagePath: "assets/images/appointments.png",
+          onTap: _navigateToAppointments,
+        ),
+        const SizedBox(height: 30),
+      ],
     );
   }
 
   void _navigateToAppointments() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => ServiceListScreen(
-          title: "Select A ServiceS",
-        ),
-      ),
-    );
-  }
-
-  void _showHealthMetricsDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Health Metrics'),
-        content: const Text('This feature will be available soon.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close'))
-        ],
-      ),
+      MaterialPageRoute(builder: (context) => ServiceListScreen(title: "Select A Service")),
     );
   }
 }

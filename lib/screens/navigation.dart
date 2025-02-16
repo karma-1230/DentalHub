@@ -4,8 +4,7 @@ import 'package:clinic_app1/screens/doctor_data/doctor_home_screen.dart';
 import 'package:clinic_app1/screens/patient_data/my_appoinments.dart';
 import 'package:clinic_app1/screens/patient_data/patient_home_screen.dart';
 import 'package:clinic_app1/screens/doctor_data/doctor_appointment_screen.dart';
-import 'package:clinic_app1/screens/profile_screen.dart';
-import 'package:clinic_app1/screens/settings.dart';
+import 'package:clinic_app1/screens/profile/profile_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -86,29 +85,9 @@ class _NavigationPageState extends State<NavigationPage> {
     }
 
     return Scaffold(
-      drawer: Drawer(
-        child: ListView(
-          children: [
-            UserAccountsDrawerHeader(
-              accountName: Text("Hello, $userName"),
-              accountEmail: null,
-            ),
-            ListTile(
-              leading: const Icon(Icons.settings),
-              title: const Text("Settings"),
-              onTap: () {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => SettingsPage(),
-                    ));
-              },
-            ),
-          ],
-        ),
-      ),
       body: _pages[_currentIndex],
       bottomNavigationBar: BottomNavigationBar(
+        backgroundColor: Colors.grey[200],
         currentIndex: _currentIndex,
         onTap: (i) => setState(() => _currentIndex = i),
         items: const [
@@ -117,7 +96,7 @@ class _NavigationPageState extends State<NavigationPage> {
             label: "Home",
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.calendar_today),
+            icon: Icon(Icons.calendar_month),
             label: "Appointments",
           ),
           BottomNavigationBarItem(

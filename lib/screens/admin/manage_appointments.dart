@@ -1,9 +1,12 @@
+// ignore_for_file: use_build_context_synchronously
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class ManageAppointmentsScreen extends StatefulWidget {
+  const ManageAppointmentsScreen({super.key});
+
   @override
   _ManageAppointmentsScreenState createState() =>
       _ManageAppointmentsScreenState();
@@ -26,6 +29,17 @@ class _ManageAppointmentsScreenState extends State<ManageAppointmentsScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text("Appointment accepted")),
+    );
+  }
+
+  Future<void> declineAppointment(String appointmentId) async {
+    // Update appointment status to Declined.
+    await _firestore.collection('appointments').doc(appointmentId).update({
+      'status': 'Declined',
+    });
+    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Appointment declined")),
     );
   }
 
@@ -124,7 +138,8 @@ class _ManageAppointmentsScreenState extends State<ManageAppointmentsScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) {
-        Map<String, dynamic> data = appointment.data() as Map<String, dynamic>;
+        Map<String, dynamic> data =
+            appointment.data() as Map<String, dynamic>;
 
         return FutureBuilder<List<String>>(
           future:
@@ -162,12 +177,16 @@ class _ManageAppointmentsScreenState extends State<ManageAppointmentsScreen> {
                   const Divider(),
                   Text("📅 Date: ${data['appointmentTime']}",
                       style: const TextStyle(fontSize: 16)),
+                  SizedBox(height: 05,),
                   Text("👨‍⚕️ Doctor: $doctorName",
                       style: const TextStyle(fontSize: 16)),
+                  SizedBox(height: 05,),
                   Text("💆 Service: $serviceName",
                       style: const TextStyle(fontSize: 16)),
+                  SizedBox(height: 05,),    
                   Text("📞 Contact: ${data['contact']}",
                       style: const TextStyle(fontSize: 16)),
+                  Divider(),
                   const SizedBox(height: 20),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -178,7 +197,8 @@ class _ManageAppointmentsScreenState extends State<ManageAppointmentsScreen> {
                         label: const Text("Accept"),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.green,
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 20),
                         ),
                       ),
                       ElevatedButton.icon(
@@ -187,7 +207,18 @@ class _ManageAppointmentsScreenState extends State<ManageAppointmentsScreen> {
                         label: const Text("Contact"),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.blue,
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 20),
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () => declineAppointment(appointment.id),
+                        icon: const Icon(Icons.close, color: Colors.white),
+                        label: const Text("Decline"),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red,
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 20),
                         ),
                       ),
                     ],
@@ -230,39 +261,96 @@ class _ManageAppointmentsScreenState extends State<ManageAppointmentsScreen> {
     return [doctorName, serviceName];
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text("Manage Appointments")),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: _firestore
-            .collection('appointments')
-            .where('status', isEqualTo: 'Pending')
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(child: Text("Error: ${snapshot.error}"));
-          }
-          final appointments = snapshot.data?.docs ?? [];
-          if (appointments.isEmpty) {
-            return const Center(child: Text("No pending appointments"));
-          }
-          return ListView.builder(
-            itemCount: appointments.length,
-            itemBuilder: (context, index) {
-              var data = appointments[index].data() as Map<String, dynamic>;
-              return ListTile(
+  Widget _buildAppointmentsList() {
+    return StreamBuilder<QuerySnapshot>(
+      stream: _firestore
+          .collection('appointments')
+          .where('status', isEqualTo: 'Pending')
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Center(child: Text("Error: ${snapshot.error}"));
+        }
+        final appointments = snapshot.data?.docs ?? [];
+        if (appointments.isEmpty) {
+          return const Center(child: Text("No pending appointments"));
+        }
+        return ListView.builder(
+          itemCount: appointments.length,
+          itemBuilder: (context, index) {
+            var data = appointments[index].data() as Map<String, dynamic>;
+            return Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.black),
+                borderRadius: BorderRadius.circular(14)
+              ),
+              child: ListTile(
                 title: Text("📅 ${data['appointmentTime']}"),
-                subtitle: Text("📞 Contact: ${data['contact']}"),
+                subtitle: Text("\n📞 Contact: ${data['contact']}"),
                 trailing: const Icon(Icons.arrow_forward_ios),
                 onTap: () => showAppointmentDetails(appointments[index]),
-              );
-            },
-          );
-        },
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Using a Stack to build the gradient background with header text
+    // and a white container for the appointment list.
+    return Scaffold(
+      body: Stack(
+        children: [
+          // Gradient background with header.
+          Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xff8968CD), Color(0xff663399)],
+              ),
+            ),
+            child: const Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: EdgeInsets.only(top: 50),
+                child: Text(
+                  "Manage Appointments",
+                  style: TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+          // White container with rounded top corners for content.
+          Positioned(
+            top: 130,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: const EdgeInsets.all(16.0),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(30),
+                  topRight: Radius.circular(30),
+                ),
+              ),
+              child: _buildAppointmentsList(),
+            ),
+          ),
+        ],
       ),
     );
   }
