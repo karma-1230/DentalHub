@@ -1,9 +1,10 @@
 // signup_screen2.dart (The new screen for email/password):
-import 'package:clinic_app1/screens/navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clinic_app1/models/user.dart';
+import 'package:clinic_app1/theme/app_theme.dart';
+import 'package:clinic_app1/widgets/neo_components.dart';
 
 class SignUpScreen extends StatefulWidget {
   final String firstName;
@@ -58,15 +59,20 @@ class _SignUpScreenState extends State<SignUpScreen> {
         return;
       }
       setState(() => _isLoading = true);
+      User? createdUser;
       try {
         UserCredential userCredential =
             await FirebaseAuth.instance.createUserWithEmailAndPassword(
           email: _emailController.text.trim(),
           password: _passwordController.text.trim(),
         );
+        createdUser = userCredential.user;
+        if (createdUser == null) {
+          throw StateError('Authentication did not return a user account.');
+        }
 
         UserModel newUser = UserModel(
-          id: userCredential.user!.uid, // Use the UID from Firebase Auth
+          id: createdUser.uid,
           email: _emailController.text.trim(),
           fName: widget.firstName,
           lName: widget.lastName,
@@ -84,17 +90,36 @@ class _SignUpScreenState extends State<SignUpScreen> {
             .doc(newUser.id) // Use the UID as the document ID
             .set(newUser.toJson());
 
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const NavigationPage()),
-          (route) => false,
+        if (!mounted) return;
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      } on FirebaseAuthException catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Could not create account.')),
         );
       } catch (e) {
+        if (createdUser != null) {
+          try {
+            await createdUser.delete();
+          } on FirebaseAuthException catch (cleanupError) {
+            await FirebaseAuth.instance.signOut();
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Profile setup failed and account cleanup failed: $cleanupError. Contact the clinic before retrying.',
+                ),
+              ),
+            );
+            return;
+          }
+        }
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error: $e')),
         );
       } finally {
-        setState(() => _isLoading = false);
+        if (mounted) setState(() => _isLoading = false);
       }
     }
   }
@@ -102,22 +127,21 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      resizeToAvoidBottomInset: false,
-      appBar: AppBar(
-      ),
+      appBar: AppBar(title: const Text('CREATE ACCOUNT / 02')),
       body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 30.0, vertical: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Enter your details to Sign-up",
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                const NeoPageHeader(
+                  eyebrow: 'Create account / 02',
+                  title: 'Secure your account.',
+                  subtitle: 'Use an email and a strong password.',
                 ),
-                const SizedBox(height: 100),
+                const SizedBox(height: 28),
                 _buildTextField(_emailController, 'Email',
                     keyboardType: TextInputType.emailAddress,prefixIcon:Icon(Icons.email)),
                 const SizedBox(height: 10),
@@ -133,19 +157,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         height: 59,
                         width: double.infinity,
                         child: ElevatedButton(
-                          style: ButtonStyle(
-                              backgroundColor: WidgetStateProperty.all<Color>(
-                                  Colors.purple)),
                           onPressed: _signUp,
-                          child: const Text(
-                            'Sign Up',
-                            style: TextStyle(
-                                color: Color.fromARGB(255, 255, 255, 255),
-                                fontSize: 20),
-                          ),
+                          child: const Text('Create account'),
                         ),
                       ),
-                const SizedBox(height: 150), // Spacing after the button
+                const SizedBox(height: 32),
                 Center(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -154,15 +170,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         "Already have an account? ",
                         style: TextStyle(fontWeight: FontWeight.w500),
                       ),
-                      GestureDetector(
-                        onTap: () => Navigator.pushNamed(context, '/signin'),
-                        child: const Text(
-                          'Sign In',
-                          style: TextStyle(
-                            color: Colors.purple,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                      TextButton(
+                        onPressed: () =>
+                            Navigator.pushNamed(context, '/signin'),
+                        child: const Text('Sign In'),
                       ),
                     ],
                   ),
@@ -185,12 +196,25 @@ class _SignUpScreenState extends State<SignUpScreen> {
         prefixIcon: prefixIcon,
         hintText: label,
         filled: true,
-        fillColor: Colors.grey[300],
-        border: const OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14))),
+        fillColor: AppTheme.paper,
+        border: const OutlineInputBorder(borderRadius: BorderRadius.zero),
       ),
-      validator: (value) =>
-          value == null || value.isEmpty ? 'Enter $label' : null,
+      validator: (value) {
+        final input = value?.trim() ?? '';
+        if (input.isEmpty) return 'Enter $label';
+        if (keyboardType == TextInputType.emailAddress &&
+            !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(input)) {
+          return 'Enter a valid email';
+        }
+        if (label == 'Password' && input.length < 8) {
+          return 'Use at least 8 characters';
+        }
+        if (label == 'Confirm Password' &&
+            input != _passwordController.text) {
+          return 'Passwords do not match';
+        }
+        return null;
+      },
     );
   }
 }

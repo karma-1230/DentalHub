@@ -1,6 +1,7 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'package:clinic_app1/screens/auth_screens/forgot_password.dart';
+import 'package:clinic_app1/widgets/neo_components.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -19,74 +20,74 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   bool _isLoading = false;
   String? _error;
 
-  void _changePassword() async {
-    if (_formKey.currentState!.validate()) {
-      setState(() {
-        _isLoading = true;
-        _error = null;
-      });
+  @override
+  void dispose() {
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
 
-      try {
-        final user = FirebaseAuth.instance.currentUser;
-        if (user != null) {
-          final credential = EmailAuthProvider.credential(
-            email: user.email!,
-            password: _currentPasswordController.text,
-          );
-          await user.reauthenticateWithCredential(credential);
+  Future<void> _changePassword() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
 
-          await user.updatePassword(_newPasswordController.text);
-        } else {
-          setState(() {
-            _error = "User not found. Please log in again.";
-          });
-        }
-      } on FirebaseAuthException catch (e) {
-        String errorMessage;
-        switch (e.code) {
-          case 'wrong-password':
-            errorMessage = 'Incorrect current password.';
-            break;
-          case 'weak-password':
-            errorMessage = 'The new password is too weak.';
-            break;
-          case 'requires-recent-login':
-            errorMessage =
-                'This operation requires a recent login. Please log in again and try.';
-            break;
-          default:
-            errorMessage = 'An error occurred: ${e.message}';
-            break;
-        }
-
-        setState(() {
-          _error = errorMessage;
-        });
-      } catch (e) {
-        setState(() {
-          _error = "An unexpected error occurred: $e";
-        });
-      } finally {
-        setState(() {
-          _isLoading = false;
-        });
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      final email = user?.email;
+      if (user == null || email == null) {
+        throw StateError('No email account is currently signed in.');
       }
+
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: _currentPasswordController.text,
+      );
+      await user.reauthenticateWithCredential(credential);
+      await user.updatePassword(_newPasswordController.text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password updated successfully.')),
+      );
+      _currentPasswordController.clear();
+      _newPasswordController.clear();
+      _confirmPasswordController.clear();
+    } on FirebaseAuthException catch (error) {
+      final errorMessage = switch (error.code) {
+        'wrong-password' || 'invalid-credential' =>
+          'Incorrect current password.',
+        'weak-password' => 'The new password is too weak.',
+        'requires-recent-login' =>
+          'Please sign in again before changing your password.',
+        _ => error.message ?? 'Could not change password.',
+      };
+      if (mounted) setState(() => _error = errorMessage);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 40.0),
+      appBar: AppBar(title: const Text('CHANGE PASSWORD')),
+      body: SafeArea(
+        child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
         child: Form(
           key: _formKey,
           child: Column(
             children: [
-              Icon(Icons.key, size: 200),
-              Text("Reset Your Password?",
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 25)),
+              const NeoPageHeader(
+                eyebrow: 'Account security',
+                title: 'Choose a new password.',
+                subtitle: 'Confirm your current password before changing it.',
+              ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _currentPasswordController,
@@ -150,22 +151,14 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                   _error!,
                   style: const TextStyle(color: Colors.red),
                 ),
-              ElevatedButton(
-                onPressed: _isLoading ? null : _changePassword,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.purple,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : _changePassword,
+                  child: Text(
+                    _isLoading ? 'UPDATING…' : 'CHANGE PASSWORD',
                   ),
                 ),
-                child: _isLoading
-                    ? const CircularProgressIndicator()
-                    : const Text(
-                        "Change Password",
-                        style: TextStyle(color: Colors.white),
-                      ),
               ),
               const SizedBox(height: 90),
               Row(
@@ -190,6 +183,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

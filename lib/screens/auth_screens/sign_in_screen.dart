@@ -2,10 +2,10 @@
 
 import 'package:clinic_app1/screens/auth_screens/forgot_password.dart';
 import 'package:clinic_app1/screens/auth_screens/info_screen.dart.dart';
-import 'package:clinic_app1/screens/navigation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clinic_app1/theme/app_theme.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -19,6 +19,7 @@ class _SignInScreenState extends State<SignInScreen> {
   late TextEditingController _emailController;
   late TextEditingController _passwordController;
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
   @override
   void initState() {
@@ -46,23 +47,40 @@ class _SignInScreenState extends State<SignInScreen> {
               .get();
 
           if (userDoc.exists) {
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(builder: (context) => NavigationPage()),
-              (route) => false,
-            );
+            final userData = userDoc.data() as Map<String, dynamic>?;
+            if (userData?['disabled'] == true) {
+              await FirebaseAuth.instance.signOut();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('This account has been deactivated.'),
+                ),
+              );
+              return;
+            }
+            // MyApp listens to authStateChanges and presents the signed-in shell.
           } else {
+            await FirebaseAuth.instance.signOut();
+            if (!mounted) return;
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('User data not found')),
+              const SnackBar(
+                content: Text('Account profile is missing. Contact the clinic.'),
+              ),
             );
           }
         }
+      } on FirebaseAuthException catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Could not sign in.')),
+        );
       } catch (e) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error: $e')),
         );
       } finally {
-        setState(() => _isLoading = false);
+        if (mounted) setState(() => _isLoading = false);
       }
     }
   }
@@ -77,55 +95,66 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      resizeToAvoidBottomInset: false,
-      //backgroundColor: Colors.grey[200],
-      
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 30.0,vertical: 90),
-        
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
         child: Form(
           key: _formKey,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.vertical,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text("Welcome Back!",style: TextStyle(fontSize: 40,fontWeight: FontWeight.w700),),
+                    Text("Welcome back", style: Theme.of(context).textTheme.headlineLarge),
                   ],
                 ),
                 SizedBox(height: 05,),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text("Enter your credentials to login",style: TextStyle(fontSize: 16,fontWeight: FontWeight.w500),),
+                    Text("SIGN IN TO DENTAL HUB", style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: AppTheme.muted)),
                   ],
                 ),
-                SizedBox(height: 100,),
+                SizedBox(height: 56,),
                 TextFormField(
                   controller: _emailController,
                   decoration: InputDecoration(
                     hintText: "Email",
-                    filled: true,
-                    fillColor: Colors.grey[300],
                     prefixIcon: Icon(Icons.email),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)))),
-                  validator: (value) =>
-                      value == null || value.isEmpty ? 'Enter an email' : null,
+                    border: const OutlineInputBorder(borderRadius: BorderRadius.zero)),
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  validator: (value) {
+                    final email = value?.trim() ?? '';
+                    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                            .hasMatch(email)
+                        ? null
+                        : 'Enter a valid email address';
+                  },
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _passwordController,
-                  obscureText: true,
+                  obscureText: _obscurePassword,
+                  onFieldSubmitted: (_) => _signIn(),
                   decoration:  InputDecoration(
                     hintText: "Password",
-                    filled: true,
-                    fillColor: Colors.grey[300],
                     prefixIcon: Icon(Icons.password),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(14)))),
+                    suffixIcon: IconButton(
+                      tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                      onPressed: () => setState(
+                        () => _obscurePassword = !_obscurePassword,
+                      ),
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                    border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.zero)),
+                  textInputAction: TextInputAction.done,
                   validator: (value) =>
                       value == null || value.isEmpty ? 'Enter a password' : null,
                 ),
@@ -136,30 +165,39 @@ class _SignInScreenState extends State<SignInScreen> {
                       height: 59,
                         width: double.infinity,
                         child: ElevatedButton(
-                          style: ButtonStyle(backgroundColor: WidgetStateProperty.all<Color>(Colors.purple)),
-                          onPressed: _signIn,
-                          child: const Text('Sign In',style: TextStyle(color: Color.fromARGB(255, 255, 255, 255),fontSize: 20),),
+                          onPressed: _isLoading ? null : _signIn,
+                          child: const Text('Sign In'),
                         ),
                       ),
-                SizedBox(height: 70,),
+                SizedBox(height: 36,),
                 Center(
-                  child: GestureDetector(child: Text("Forgot Password?",style: TextStyle(color: Color.fromRGBO(165, 5, 240, 1),fontSize: 15,fontWeight: FontWeight.w700),), onTap: (){Navigator.push(context, MaterialPageRoute(builder: (context) => ForgotPasswordScreen(),));},),
+                  child: TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ForgotPasswordScreen(),
+                      ),
+                    ),
+                    child: const Text("Forgot Password?"),
+                  ),
                 ),
-                const SizedBox(height: 100),
+                const SizedBox(height: 40),
                 Center(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        "Dont have an Account? ",style: TextStyle(fontWeight: FontWeight.w500),),
-                      GestureDetector(
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => InfoScreen(),)),
-                        child: const Text(
-                          'Sign Up Now!',
-                          style: TextStyle(
-                              color: Colors.purple,
-                              fontWeight: FontWeight.w700),
+                        "Don't have an account? ",
+                        style: TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const InfoScreen(),
+                          ),
                         ),
+                        child: const Text('Sign Up Now!'),
                       ),
                     ],
                   ),

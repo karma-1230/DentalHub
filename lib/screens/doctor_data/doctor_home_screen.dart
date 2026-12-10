@@ -1,23 +1,35 @@
-// ignore_for_file: use_build_context_synchronously
+import 'dart:developer' as dev_log;
+import 'dart:math';
 
-import 'dart:developer';
-import 'package:clinic_app1/screens/reports_screen.dart';
-import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clinic_app1/models/user.dart';
 import 'package:clinic_app1/screens/doctor_data/records_screen.dart';
+import 'package:clinic_app1/widgets/neo_components.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 
 class DoctorHomeScreen extends StatefulWidget {
   const DoctorHomeScreen({super.key});
 
   @override
-  _DoctorHomeScreenState createState() => _DoctorHomeScreenState();
+  State<DoctorHomeScreen> createState() => _DoctorHomeScreenState();
 }
 
 class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
   UserModel? userModel;
   bool _isLoading = true;
+  int _completedAppointments = 0;
+  String? _loadError;
+
+  final List<String> _dentistFacts = const [
+    'Tooth enamel is the hardest substance in the human body.',
+    'The average person spends 38 days brushing their teeth in a lifetime.',
+    'Flossing daily supports healthy gums.',
+    'The first toothbrush with bristles was made in China in 1498.',
+    'Your tongue print is as unique as your fingerprint.',
+  ];
+  late final String _dentistFact =
+      _dentistFacts[Random().nextInt(_dentistFacts.length)];
 
   @override
   void initState() {
@@ -27,19 +39,36 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
 
   Future<void> _getUserDetails() async {
     final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser == null) return;
-    try {
-      final userDoc = await FirebaseFirestore.instance.collection('users').doc(currentUser.uid).get();
-      if (userDoc.exists) {
-        setState(() {
-          userModel = UserModel.fromJson(userDoc.data()!);
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      log("Error fetching user details: $e");
-      setState(() => _isLoading = false);
+    if (currentUser == null) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
     }
+
+    try {
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .get();
+      if (!userDoc.exists || userDoc.data() == null) {
+        throw StateError('Your profile could not be found.');
+      }
+      userModel = UserModel.fromJson(userDoc.data()!);
+      await _getStatistics(currentUser.uid);
+    } catch (error) {
+      dev_log.log('Could not load doctor dashboard: $error');
+      _loadError = 'Some dashboard information could not be loaded.';
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _getStatistics(String doctorId) async {
+    final querySnapshot = await FirebaseFirestore.instance
+        .collection('appointments')
+        .where('doctorId', isEqualTo: doctorId)
+        .where('status', isEqualTo: 'Completed')
+        .get();
+    _completedAppointments = querySnapshot.docs.length;
   }
 
   @override
@@ -47,137 +76,60 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
     if (_isLoading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+
+    final firstName = userModel?.fName.trim();
     return Scaffold(
-      backgroundColor: Color(0xff663399),
-      appBar: AppBar(
-        title: const Text("Bukhari's Dentesthetica"),
-        centerTitle: true,
-        leading: const ImageIcon(AssetImage('assets/images/logo.png')),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: Stack(
-          children: [
-            Container(
-              decoration: const BoxDecoration(
-                 borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(10),
-                    topRight: Radius.circular(10),
-                  ),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xff8968CD), Color(0xff663399)],
-                ),
+      appBar: AppBar(title: const Text('DENTAL HUB / DOCTOR')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          NeoPageHeader(
+            eyebrow: 'Doctor workspace',
+            title: firstName == null || firstName.isEmpty
+                ? 'Your clinic, at a glance.'
+                : 'Welcome, Dr. $firstName.',
+            subtitle: _loadError ??
+                'Review your schedule and keep care moving forward.',
+          ),
+          const SizedBox(height: 26),
+          const Text(
+            'WORKSPACE',
+            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.4),
+          ),
+          const SizedBox(height: 14),
+          NeoActionCard(
+            title: 'Appointment history',
+            description: 'Review completed appointments and patient visits.',
+            icon: Icons.history,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RecordsScreen()),
+            ),
+          ),
+          const SizedBox(height: 28),
+          const Text(
+            'PRACTICE PULSE',
+            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.4),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 14,
+            runSpacing: 14,
+            children: [
+              NeoStatCard(
+                title: 'Completed visits',
+                value: _completedAppointments.toString(),
+                icon: Icons.event_available_outlined,
               ),
-            ),
-            Column(
-              children: [
-                // First container (Header)
-                Container(
-                  height: 200,
-                  width: double.infinity,
-                  padding: const EdgeInsets.only(top: 40, left: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text("Homepage", style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: Colors.white)),
-                      SizedBox(height: 10),
-                      Text("Welcome to your dashboard", style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Colors.white)),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(30),
-                        topRight: Radius.circular(30),
-                      ),
-                    ),
-                    child: SingleChildScrollView(
-                      child: buildOptionsColumn(context),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget buildOptionCard({
-    required String title,
-    required String description,
-    required String imagePath,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        height: 150,
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-        decoration: BoxDecoration(
-          color: const Color(0xff663399),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 35,
-              backgroundColor: Colors.white.withValues(alpha: 0.2),
-              child: ImageIcon(AssetImage(imagePath), size: 40, color: Colors.white),
-            ),
-            const SizedBox(width: 30),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    description,
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+              NeoNotice(
+                title: 'Quick fact',
+                message: _dentistFact,
+                icon: Icons.lightbulb_outline,
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
-    );
-  }
-
-  // Usage
-  Widget buildOptionsColumn(BuildContext context) {
-    return Column(
-      children: [
-        buildOptionCard(
-          title: "Patient Records",
-          description: "A complete history of your patients, all in one place.",
-          imagePath: "assets/images/patient.png",
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const RecordsScreen())),
-        ),
-        const SizedBox(height: 30),
-        buildOptionCard(
-          title: "Upload Reports",
-          description: "Securely upload and manage patient reports with ease.",
-          imagePath: "assets/images/report.png",
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ReportsScreen())),
-        ),
-      ],
     );
   }
 }

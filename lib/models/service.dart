@@ -3,14 +3,12 @@ class ServiceModel {
   final String name;
   final String description;
   final double price;
-  final String doctorId;
 
   ServiceModel({
     required this.id,
     required this.name,
     required this.description,
     required this.price,
-    required this.doctorId,
   });
 
   // Convert ServiceModel object to JSON
@@ -20,7 +18,6 @@ class ServiceModel {
       'name': name,
       'description': description,
       'price': price,
-      'doctorId': doctorId,
     };
   }
 
@@ -31,7 +28,6 @@ class ServiceModel {
       name: json['name'],
       description: json['description'],
       price: json['price'].toDouble(),
-      doctorId: json['doctorId'],
     );
   }
 }

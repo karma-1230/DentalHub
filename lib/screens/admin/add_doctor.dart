@@ -1,6 +1,4 @@
 // ignore_for_file: use_build_context_synchronously
-import 'dart:developer';
-
 import 'package:clinic_app1/models/doctor.dart';
 import 'package:clinic_app1/models/user.dart';
 import 'package:clinic_app1/util/password_generator.dart';
@@ -8,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:clinic_app1/widgets/neo_components.dart';
 
 class AddDoctorScreen extends StatefulWidget {
   const AddDoctorScreen({super.key});
@@ -33,6 +32,7 @@ class _AddDoctorScreenState extends State<AddDoctorScreen> {
   final List<String> _selectedServices = [];
   List<Map<String, dynamic>> _services = [];
   bool _isFetchingServices = true;
+  String? _serviceLoadError;
 
   @override
   void initState() {
@@ -42,9 +42,16 @@ class _AddDoctorScreenState extends State<AddDoctorScreen> {
 
   // Fetch services from Firestore
   Future<void> _fetchServices() async {
+    if (mounted) {
+      setState(() {
+        _isFetchingServices = true;
+        _serviceLoadError = null;
+      });
+    }
     try {
       final querySnapshot =
           await FirebaseFirestore.instance.collection('services').get();
+      if (!mounted) return;
       setState(() {
         _services = querySnapshot.docs.map((doc) {
           return {
@@ -55,10 +62,14 @@ class _AddDoctorScreenState extends State<AddDoctorScreen> {
         _isFetchingServices = false;
       });
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e')),
       );
-      setState(() => _isFetchingServices = false);
+      setState(() {
+        _serviceLoadError = 'Could not load services: $e';
+        _isFetchingServices = false;
+      });
     }
   }
 
@@ -71,6 +82,12 @@ class _AddDoctorScreenState extends State<AddDoctorScreen> {
     if (_selectedServices.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select at least one service.')),
+      );
+      return;
+    }
+    if (_selectedGender.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a gender.')),
       );
       return;
     }
@@ -96,9 +113,11 @@ class _AddDoctorScreenState extends State<AddDoctorScreen> {
 
     if (confirmed != true) return;
 
+    if (!mounted) return;
     setState(() => _isLoading = true);
 
     FirebaseApp? secondaryApp;
+    User? createdAuthUser;
     try {
       secondaryApp = await Firebase.initializeApp(
         name: 'SecondaryApp',
@@ -110,9 +129,13 @@ class _AddDoctorScreenState extends State<AddDoctorScreen> {
         email: _email,
         password: randomPassword,
       );
+      createdAuthUser = userCredential.user;
+      if (createdAuthUser == null) {
+        throw StateError('Authentication did not return a doctor account.');
+      }
 
       final newDoctor = UserModel(
-        id: userCredential.user!.uid,
+        id: createdAuthUser.uid,
         fName: _firstName,
         lName: _lastName,
         email: _email,
@@ -140,35 +163,69 @@ class _AddDoctorScreenState extends State<AddDoctorScreen> {
         services: List<String>.from(_selectedServices),
       );
 
-      log("Selected Services before saving: ${newDoc.toJson()}");
-
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(newDoctor.id)
-          .set(newDoctor.toJson());
-      await FirebaseFirestore.instance
-          .collection('doctors')
-          .doc(newDoc.id)
-          .set(newDoc.toJson());
+      final firestore = FirebaseFirestore.instance;
+      final batch = firestore.batch();
+      batch.set(
+        firestore.collection('users').doc(newDoctor.id),
+        newDoctor.toJson(),
+      );
+      batch.set(
+        firestore.collection('doctors').doc(newDoc.id),
+        newDoc.toJson(),
+      );
+      await batch.commit();
 
       _formKey.currentState?.reset();
       _selectedServices.clear();
 
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Doctor account created successfully')),
       );
 
       Navigator.of(context).pop(); // Navigate back
     } on FirebaseAuthException catch (e) {
+      if (createdAuthUser != null) {
+        try {
+          await createdAuthUser.delete();
+        } on FirebaseAuthException catch (cleanupError) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Doctor setup failed and account cleanup failed: ${cleanupError.message}',
+              ),
+            ),
+          );
+          return;
+        }
+      }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Authentication failed: ${e.message}')),
       );
     } catch (e) {
+      if (createdAuthUser != null) {
+        try {
+          await createdAuthUser.delete();
+        } on FirebaseAuthException catch (cleanupError) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Doctor setup failed and account cleanup failed: ${cleanupError.message}',
+              ),
+            ),
+          );
+          return;
+        }
+      }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e')),
       );
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
       if (secondaryApp != null) await secondaryApp.delete();
     }
   }
@@ -186,9 +243,7 @@ class _AddDoctorScreenState extends State<AddDoctorScreen> {
         decoration: InputDecoration(
           prefixIcon: icon,
           hintText: label,
-          border: const OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
-          ),
+          border: const OutlineInputBorder(borderRadius: BorderRadius.zero),
         ),
         keyboardType: keyboardType,
         validator: validator ??
@@ -202,8 +257,7 @@ class _AddDoctorScreenState extends State<AddDoctorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: Color(0xff8968CD),
-      toolbarHeight: 32,),
+      appBar: AppBar(title: const Text('ADD DOCTOR')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _buildBody(),
@@ -211,270 +265,143 @@ class _AddDoctorScreenState extends State<AddDoctorScreen> {
   }
 
   Widget _buildBody() {
-    return Stack(
-      children: [
-        // Gradient background with header text
-        Container(
-          width: double.infinity,
-          height: double.infinity,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.center,
-              colors: [Color(0xff8968CD), Color(0xff663399)],
-            ),
+    return Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const NeoPageHeader(
+            eyebrow: 'Team / onboarding',
+            title: 'Add a doctor.',
+            subtitle:
+                'Create a clinic account and assign the services they provide.',
           ),
-          child: const Align(
-            alignment: Alignment.topCenter,
-            child: Text(
-              "Add a Doctor",
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-        // Positioned container for the form with rounded top corners
-        Positioned(
-          top: 80,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(14),
-                topRight: Radius.circular(14),
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  children: [
-                    const SizedBox(height: 20),
-                    const Text(
-                      "Enter the following details",
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    // First & Last Name fields in a row
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildTextField(
-                            label: 'First Name',
-                            onSaved: (value) => _firstName = value!.trim(),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _buildTextField(
-                            label: 'Last Name',
-                            onSaved: (value) => _lastName = value!.trim(),
-                          ),
-                        ),
-                      ],
-                    ),
-                    _buildTextField(
-                      label: 'Email',
-                      icon: const Icon(Icons.email),
-                      keyboardType: TextInputType.emailAddress,
-                      onSaved: (value) => _email = value!.trim(),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Email is required';
-                        }
-                        if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$')
-                            .hasMatch(value)) {
-                          return 'Enter a valid email address';
-                        }
-                        return null;
-                      },
-                    ),
-                    _buildTextField(
-                      label: 'Address',
-                      icon: const Icon(Icons.home),
-                      onSaved: (value) => _address = value!.trim(),
-                    ),
-                    _buildTextField(
-                      label: 'Phone Number',
-                      icon: const Icon(Icons.phone),
-                      keyboardType: TextInputType.phone,
-                      onSaved: (value) => _phoneNumber = value!.trim(),
-                    ),
-                    const SizedBox(height: 20),
-                    // Gender selection
-                    Row(
-                      children: [
-                        Container(
-                          height: 50,
-                          width: 116,
-                          decoration: BoxDecoration(
-                            color: Colors.transparent,
-                            borderRadius: BorderRadius.only(
-                              topLeft: Radius.circular(14),
-                              bottomLeft: Radius.circular(14),
-                            ),
-                            border: Border.all(color: Colors.black),
-                          ),
-                          child: Center(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                ImageIcon(
-                                    AssetImage("assets/images/gender.png")),
-                                const SizedBox(width: 5),
-                                const Text("Gender:"),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        Container(
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.black),
-                          ),
-                          child: ElevatedButton(
-                            onPressed: () {
-                              setState(() {
-                                _selectedGender = 'Male';
-                              });
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _selectedGender == 'Male'
-                                  ? Colors.deepPurple
-                                  : Colors.transparent,
-                              fixedSize: const Size(125, 48),
-                              shape: const BeveledRectangleBorder(),
-                              elevation: 0,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.boy_sharp,
-                                  color: _selectedGender == 'Male'
-                                      ? Colors.white
-                                      : Colors.black,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  "Male",
-                                  style: TextStyle(
-                                    color: _selectedGender == 'Male'
-                                        ? Colors.white
-                                        : Colors.black,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        Container(
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.black),
-                            borderRadius: const BorderRadius.only(
-                              topRight: Radius.circular(14),
-                              bottomRight: Radius.circular(14),
-                            ),
-                          ),
-                          child: ElevatedButton(
-                            onPressed: () {
-                              setState(() {
-                                _selectedGender = 'Female';
-                              });
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _selectedGender == 'Female'
-                                  ? Colors.deepPurple
-                                  : Colors.transparent,
-                              fixedSize: const Size(125, 48),
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(borderRadius: const BorderRadius.only(
-                              topRight: Radius.circular(14),
-                              bottomRight: Radius.circular(14),
-                            ),
-                            ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.girl_sharp,
-                                  color: _selectedGender == 'Female'
-                                      ? Colors.white
-                                      : Colors.black,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  "Female",
-                                  style: TextStyle(
-                                    color: _selectedGender == 'Female'
-                                        ? Colors.white
-                                        : Colors.black,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    // Services selection
-                    const Text(
-                      'Select Services',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    _isFetchingServices
-                        ? const Center(child: CircularProgressIndicator())
-                        : Column(
-                            children: _services.map((service) {
-                              return CheckboxListTile(
-                                title: Text(service['name']),
-                                value:
-                                    _selectedServices.contains(service['id']),
-                                onChanged: (bool? selected) {
-                                  setState(() {
-                                    if (selected == true) {
-                                      _selectedServices.add(service['id']);
-                                    } else {
-                                      _selectedServices.remove(service['id']);
-                                    }
-                                  });
-                                },
-                              );
-                            }).toList(),
-                          ),
-                    const SizedBox(height: 20),
-                    // Submit button
-                    ElevatedButton(
-                      onPressed: _createDoctor,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.deepPurple,
-                        fixedSize: const Size(double.infinity, 60),
-                      ),
-                      child: const Text(
-                        'Create Doctor Account',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                  ],
+          const SizedBox(height: 20),
+          // First & Last Name fields in a row
+          Row(
+            children: [
+              Expanded(
+                child: _buildTextField(
+                  label: 'First Name',
+                  onSaved: (value) => _firstName = value!.trim(),
                 ),
               ),
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildTextField(
+                  label: 'Last Name',
+                  onSaved: (value) => _lastName = value!.trim(),
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+          _buildTextField(
+            label: 'Email',
+            icon: const Icon(Icons.email),
+            keyboardType: TextInputType.emailAddress,
+            onSaved: (value) => _email = value!.trim(),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Email is required';
+              }
+              if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value)) {
+                return 'Enter a valid email address';
+              }
+              return null;
+            },
+          ),
+          _buildTextField(
+            label: 'Address',
+            icon: const Icon(Icons.home),
+            onSaved: (value) => _address = value!.trim(),
+          ),
+          _buildTextField(
+            label: 'Phone Number',
+            icon: const Icon(Icons.phone),
+            keyboardType: TextInputType.phone,
+            onSaved: (value) => _phoneNumber = value!.trim(),
+            validator: (value) {
+              final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
+              return digits.length >= 7 && digits.length <= 15
+                  ? null
+                  : 'Enter a valid phone number';
+            },
+          ),
+          const SizedBox(height: 20),
+          // Gender selection
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 10,
+            children: [
+              const Text(
+                'GENDER',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              for (final gender in ['Male', 'Female'])
+                ChoiceChip(
+                  label: Text(gender.toUpperCase()),
+                  selected: _selectedGender == gender,
+                  onSelected: (selected) {
+                    if (selected) {
+                      setState(() => _selectedGender = gender);
+                    }
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          // Services selection
+          const Text(
+            'Select Services',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          if (_isFetchingServices)
+            const Center(child: CircularProgressIndicator())
+          else if (_serviceLoadError != null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_serviceLoadError!),
+                TextButton.icon(
+                  onPressed: _fetchServices,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('RETRY'),
+                ),
+              ],
+            )
+          else if (_services.isEmpty)
+            const Text(
+              'Create a service before adding a doctor.',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            )
+          else
+            Column(
+              children: _services.map((service) {
+                return CheckboxListTile(
+                  title: Text(service['name']),
+                  value: _selectedServices.contains(service['id']),
+                  onChanged: (bool? selected) {
+                    setState(() {
+                      if (selected == true) {
+                        _selectedServices.add(service['id']);
+                      } else {
+                        _selectedServices.remove(service['id']);
+                      }
+                    });
+                  },
+                );
+              }).toList(),
+            ),
+          const SizedBox(height: 20),
+          // Submit button
+          ElevatedButton.icon(
+            onPressed: _isLoading ? null : _createDoctor,
+            icon: const Icon(Icons.person_add_alt_1),
+            label: const Text('CREATE DOCTOR ACCOUNT'),
+          ),
+          const SizedBox(height: 20),
+        ],
+      ),
     );
   }
 }

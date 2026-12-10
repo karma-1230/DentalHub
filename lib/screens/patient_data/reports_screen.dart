@@ -1,87 +1,152 @@
+import 'package:clinic_app1/screens/patient_data/report_view.dart';
+import 'package:clinic_app1/widgets/neo_components.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 class ReportsScreen extends StatelessWidget {
   const ReportsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final userId = FirebaseAuth.instance.currentUser?.uid;
+    if (userId == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('MY REPORTS')),
+        body: const Center(child: Text('Sign in to view your reports.')),
+      );
+    }
+
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 32,
-        backgroundColor: Color(0xff8968CD),
-      ),
-      body: Stack(
-        children: [
-          // Gradient background with header text.
-          Container(
-            width: double.infinity,
-            height: double.infinity,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xff8968CD), Color(0xff663399)],
-                begin: Alignment.topCenter,
-                end: Alignment.center,
+      appBar: AppBar(title: const Text('MY REPORTS')),
+      body: FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        future: FirebaseFirestore.instance
+            .collection('patient_records')
+            .where('patientId', isEqualTo: userId)
+            .get(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text('Could not load reports: ${snapshot.error}'),
               ),
-            ),
-            child: const Align(
-              alignment: Alignment.topCenter,
-              child: Text(
-                "My Reports",
-                style: TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+            );
+          }
+
+          final reports = snapshot.data?.docs ?? [];
+          if (reports.isEmpty) {
+            return ListView(
+              padding: const EdgeInsets.all(20),
+              children: const [
+                NeoPageHeader(
+                  eyebrow: 'Patient portal / records',
+                  title: 'No reports yet.',
+                  subtitle:
+                      'Completed treatment reports will appear here when your doctor adds them.',
                 ),
-              ),
-            ),
-          ),
-          // White container for content with rounded top corners.
-          Positioned(
-            top: 80,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(30),
-                  topRight: Radius.circular(30),
-                ),
-              ),
-              child: ListView.builder(
-                itemCount: 5, // Example: replace with actual report count or fetching logic.
-                itemBuilder: (context, index) {
-                  return Card(
-                    margin: const EdgeInsets.symmetric(vertical: 8),
-                    elevation: 0,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.black),
-                        borderRadius: BorderRadius.circular(12)
-                      ),
+              ],
+            );
+          }
+
+          return FutureBuilder<List<Map<String, dynamic>>>(
+            future: _getServiceNamesForReports(reports),
+            builder: (context, serviceSnapshot) {
+              if (serviceSnapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (serviceSnapshot.hasError) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'Could not load report details: ${serviceSnapshot.error}',
+                    ),
+                  ),
+                );
+              }
+
+              final reportDetails = serviceSnapshot.data ?? [];
+              return ListView(
+                padding: const EdgeInsets.all(20),
+                children: [
+                  const NeoPageHeader(
+                    eyebrow: 'Patient portal / records',
+                    title: 'Your care history.',
+                    subtitle: 'Open a report to review or export its details.',
+                  ),
+                  const SizedBox(height: 18),
+                  for (final report in reportDetails)
+                    Card(
                       child: ListTile(
+                        leading: const Icon(Icons.description_outlined),
                         title: Text(
-                          'Report #$index',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          (report['serviceName'] as String).toUpperCase(),
+                          style: const TextStyle(fontWeight: FontWeight.w900),
                         ),
-                        subtitle: const Text('Details of the report'),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.download),
-                          onPressed: () {
-                            // Add logic to download or view report.
-                          },
+                        subtitle: Text('DATE  /  ${report['date']}'),
+                        trailing: const Icon(Icons.arrow_forward),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ReportViewScreen(report: report),
+                          ),
                         ),
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
+                ],
+              );
+            },
+          );
+        },
       ),
     );
+  }
+
+  Future<List<Map<String, dynamic>>> _getServiceNamesForReports(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> reports,
+  ) async {
+    final firestore = FirebaseFirestore.instance;
+    return Future.wait(reports.map((reportDoc) async {
+      final report = reportDoc.data();
+      final appointmentId = report['appointmentId'];
+      Map<String, dynamic>? appointment;
+
+      if (appointmentId is String && appointmentId.isNotEmpty) {
+        final appointmentDoc =
+            await firestore.collection('appointments').doc(appointmentId).get();
+        appointment = appointmentDoc.data();
+      }
+
+      final serviceId = appointment?['serviceId'];
+      var serviceName = 'Unknown service';
+      if (serviceId is String && serviceId.isNotEmpty) {
+        final serviceDoc =
+            await firestore.collection('services').doc(serviceId).get();
+        serviceName = serviceDoc.data()?['name'] as String? ?? serviceName;
+      }
+
+      return {
+        ...report,
+        'date': _formatDate(
+          appointment?['appointmentTime'] ?? report['createdAt'],
+        ),
+        'serviceName': serviceName,
+      };
+    }));
+  }
+
+  String _formatDate(dynamic value) {
+    final DateTime? date = switch (value) {
+      Timestamp timestamp => timestamp.toDate(),
+      DateTime dateTime => dateTime,
+      String text => DateTime.tryParse(text),
+      _ => null,
+    };
+    return date == null ? 'Date unavailable' : DateFormat.yMMMd().format(date);
   }
 }

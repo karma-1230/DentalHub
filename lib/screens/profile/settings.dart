@@ -1,6 +1,3 @@
-// ignore_for_file: use_build_context_synchronously
-
-import 'package:clinic_app1/screens/auth_screens/sign_in_screen.dart';
 import 'package:clinic_app1/screens/profile/change_password.dart';
 import 'package:clinic_app1/screens/profile/contact_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -10,112 +7,85 @@ class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
   @override
-  _SettingsPageState createState() => _SettingsPageState();
+  State<SettingsPage> createState() => _SettingsPageState();
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool darkMode = false;
+  bool _isSigningOut = false;
 
-  void _logout() async {
-    await FirebaseAuth.instance.signOut();
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (context) => SignInScreen()),
-      (route) => false,
-    );
+  Future<void> _logout() async {
+    setState(() => _isSigningOut = true);
+    try {
+      await FirebaseAuth.instance.signOut();
+      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message ?? 'Could not sign out.')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSigningOut = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-      ),
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      appBar: AppBar(title: const Text('SETTINGS')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
         children: [
-          Column(
-            children: [
-              
-          ListTile(
-            title: Row(
-              children: [
-                Icon(Icons.settings,size: 40,),
-                SizedBox(width: 5,),
-                const Text(
-                  "Settings",
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 30),
-                ),
-              ],
-            ),
+          const Text(
+            'ACCOUNT',
+            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.4),
           ),
-          const SizedBox(height: 20),
-
-          // SwitchListTile(
-          //   title: Row(
-          //     children: const [
-          //       Icon(Icons.dark_mode),
-          //       Text("Dark Mode",
-          //           style:
-          //               TextStyle(fontWeight: FontWeight.w600, fontSize: 20)),
-          //     ],
-          //   ),
-          //   value: darkMode,
-          //   onChanged: (value) {
-          //     setState(() {
-          //       darkMode = value;
-          //     });
-          //   },
-          // ),
-          
-          ListTile(
-            leading: const Icon(Icons.lock),
-            title: const Text("Change Password",
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 20)),
-            onTap: () {
-              Navigator.push(
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.lock_outline),
+              title: const Text(
+                'CHANGE PASSWORD',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              subtitle: const Text('Update your sign-in password'),
+              trailing: const Icon(Icons.arrow_forward),
+              onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const ChangePasswordPage()),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.mail),
-            title: const Text("Contact Us",
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 20)),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ContactUsPage()),
-              );
-            },
-          ),
-            ],
-          ),
-          Column(
-            children: [
-              Padding(
-                padding: EdgeInsets.all(16.0),
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    fixedSize: Size(200, 60),
-                    backgroundColor: Colors.red,
-                  ),
-                  onPressed: _logout,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text("Logout", 
-                      style: TextStyle(fontSize: 18,
-                      color: Color.fromRGBO(255, 255, 255, 1)
-                      )
-                      ),
-                      SizedBox(width: 10,),
-                      Icon(Icons.logout,size: 25,color: Colors.white,),
-                    ],
-                  ),
+                MaterialPageRoute(
+                  builder: (_) => const ChangePasswordPage(),
                 ),
               ),
-            ],
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.support_agent_outlined),
+              title: const Text(
+                'CONTACT THE CLINIC',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              subtitle: const Text('Phone and location details'),
+              trailing: const Icon(Icons.arrow_forward),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ContactUsPage()),
+              ),
+            ),
+          ),
+          const SizedBox(height: 28),
+          ElevatedButton.icon(
+            onPressed: _isSigningOut ? null : _logout,
+            icon: _isSigningOut
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.logout),
+            label: Text(_isSigningOut ? 'SIGNING OUT…' : 'SIGN OUT'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFFFD6C7),
+            ),
           ),
         ],
       ),

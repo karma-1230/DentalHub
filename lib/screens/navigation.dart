@@ -8,6 +8,7 @@ import 'package:clinic_app1/screens/profile/profile_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:clinic_app1/theme/app_theme.dart';
 
 class NavigationPage extends StatefulWidget {
   const NavigationPage({super.key});
@@ -21,7 +22,7 @@ class _NavigationPageState extends State<NavigationPage> {
   bool _isLoading = true;
   bool isDoctor = false;
   bool isAdmin = false;
-  String userName = "User";
+  String? _loadError;
 
   @override
   void initState() {
@@ -31,26 +32,39 @@ class _NavigationPageState extends State<NavigationPage> {
 
   Future<void> _loadUserRole() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      if (mounted) {
+        setState(() {
+          _loadError = 'Sign in to load your clinic role.';
+          _isLoading = false;
+        });
+      }
+      return;
+    }
     try {
       final doc = await FirebaseFirestore.instance
           .collection('users')
           .doc(user.uid)
           .get();
       final data = doc.data();
-      if (data != null) {
+      if (data == null) {
+        throw StateError('Account profile is missing.');
+      }
+      if (mounted) {
         setState(() {
-          isAdmin = data['isAdmin'] ?? false; // Ensure it's a boolean check
-          isDoctor =
-              data['isDoctor'] ?? false; // Doctor check only if not admin
-          userName = data['name'] ?? "User";
+          isAdmin = data['isAdmin'] == true;
+          isDoctor = !isAdmin && data['isDoctor'] == true;
+          _loadError = null;
           _isLoading = false;
         });
-      } else {
-        setState(() => _isLoading = false);
       }
-    } catch (e) {
-      setState(() => _isLoading = false);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _loadError = 'Could not load your account role: $error';
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -83,27 +97,78 @@ class _NavigationPageState extends State<NavigationPage> {
         body: Center(child: CircularProgressIndicator()),
       );
     }
+    if (_loadError != null) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_loadError!, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _isLoading = true;
+                      _loadError = null;
+                    });
+                    _loadUserRole();
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('RETRY'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
+      // The selected page will provide its own background (gradient, white container, etc.)
       body: _pages[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: Colors.grey[200],
-        currentIndex: _currentIndex,
-        onTap: (i) => setState(() => _currentIndex = i),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: "Home",
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: AppTheme.ink,
+          indicatorColor: AppTheme.signal,
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => TextStyle(
+              color: states.contains(WidgetState.selected)
+                  ? AppTheme.signal
+                  : AppTheme.paper,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.calendar_month),
-            label: "Appointments",
+          iconTheme: WidgetStateProperty.resolveWith(
+            (states) => IconThemeData(
+              color: states.contains(WidgetState.selected)
+                  ? AppTheme.ink
+                  : AppTheme.paper,
+            ),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person),
-            label: "Profile",
-          ),
-        ],
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (i) => setState(() => _currentIndex = i),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.calendar_month_outlined),
+              selectedIcon: Icon(Icons.calendar_month),
+              label: 'Visits',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline),
+              selectedIcon: Icon(Icons.person),
+              label: 'Profile',
+            ),
+          ],
+        ),
       ),
     );
   }

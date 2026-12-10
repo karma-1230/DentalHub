@@ -7,185 +7,188 @@ class PatientAppointmentsScreen extends StatefulWidget {
   const PatientAppointmentsScreen({super.key});
 
   @override
-  _PatientAppointmentsScreenState createState() =>
+  State<PatientAppointmentsScreen> createState() =>
       _PatientAppointmentsScreenState();
 }
 
 class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
-  String _selectedStatus = 'Pending'; // Default filter
-  final List<String> _statuses = ['Pending', 'Accepted', 'Missed', 'Completed'];
+  String _selectedStatus = 'Pending';
+  final List<String> _statuses = [
+    'Pending',
+    'Accepted',
+    'Declined',
+    'Cancelled',
+    'Missed',
+    'Completed',
+  ];
 
-  // Helper to format timestamp or string appointment time.
-  String formatAppointmentTime(dynamic appointmentTime) {
-    if (appointmentTime is Timestamp) {
-      DateTime dateTime = appointmentTime.toDate();
-      return DateFormat('EEE, MMM d, yyyy • h:mm a').format(dateTime);
-    } else if (appointmentTime is String) {
-      return appointmentTime;
-    } else {
-      return 'Unknown time';
-    }
+  String _formatAppointmentTime(dynamic appointmentTime) {
+    final DateTime? dateTime = switch (appointmentTime) {
+      Timestamp timestamp => timestamp.toDate(),
+      DateTime date => date,
+      String value => DateTime.tryParse(value),
+      _ => null,
+    };
+    return dateTime == null
+        ? 'Time unavailable'
+        : DateFormat('EEE, MMM d, yyyy • h:mm a').format(dateTime);
   }
 
-  // Helper to determine the color for status
   Color _getStatusColor(String status) {
     switch (status) {
       case 'Pending':
-        return Colors.orange;
+        return Colors.orange.shade900;
       case 'Accepted':
-        return Colors.green;
+        return Colors.green.shade900;
+      case 'Declined':
+      case 'Cancelled':
       case 'Missed':
-        return Colors.red;
+        return Colors.red.shade900;
       case 'Completed':
-        return Colors.blue;
+        return Colors.blue.shade900;
       default:
-        return Colors.grey;
+        return Colors.black;
+    }
+  }
+
+  Future<void> _cancelAppointment(String appointmentId) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancel this request?'),
+        content: const Text(
+          'The clinic will see this appointment as cancelled.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('KEEP IT'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('CANCEL APPOINTMENT'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('appointments')
+          .doc(appointmentId)
+          .update({'status': 'Cancelled'});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Appointment cancelled.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not cancel appointment: $error')),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final String userId = FirebaseAuth.instance.currentUser!.uid;
+    final userId = FirebaseAuth.instance.currentUser?.uid;
+    if (userId == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('MY APPOINTMENTS')),
+        body: const Center(child: Text('Sign in to view your appointments.')),
+      );
+    }
 
     return Scaffold(
-      // No traditional AppBar; we're building our custom header in the Stack.
-      body: Stack(
+      appBar: AppBar(title: const Text('MY APPOINTMENTS')),
+      body: Column(
         children: [
-          // Full-screen gradient background with header text.
-          Container(
-            width: double.infinity,
-            height: double.infinity,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xff8968CD), Color(0xff663399)],
-              ),
-            ),
-            child: const Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: EdgeInsets.only(top: 50),
-                child: Text(
-                  "My Appointments",
-                  style: TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Row(
+              children: _statuses.map((status) {
+                final selected = _selectedStatus == status;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(status.toUpperCase()),
+                    selected: selected,
+                    onSelected: (value) {
+                      if (value) setState(() => _selectedStatus = status);
+                    },
                   ),
-                ),
-              ),
+                );
+              }).toList(),
             ),
           ),
-          // White container with rounded top corners for content.
-          Positioned(
-            top: 120,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(30),
-                  topRight: Radius.circular(30),
-                ),
-              ),
-              child: Column(
-                children: [
-                  // Filter Chips Row
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: _statuses.map((status) {
-                        final bool isSelected = _selectedStatus == status;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: ChoiceChip(
-                            label: Text(status),
-                            selected: isSelected,
-                            onSelected: (selected) {
-                              if (selected) {
-                                setState(() => _selectedStatus = status);
-                              }
-                            },
-                            selectedColor: Colors.deepPurpleAccent,
-                            backgroundColor: Colors.grey[300],
-                            labelStyle: TextStyle(
-                              color: isSelected ? Colors.white : Colors.black,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        );
-                      }).toList(),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('appointments')
+                  .where('userId', isEqualTo: userId)
+                  .where('status', isEqualTo: _selectedStatus)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Could not load appointments: ${snapshot.error}',
+                        textAlign: TextAlign.center,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Appointments List
-                  Expanded(
-                    child: StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('appointments')
-                          .where('userId', isEqualTo: userId)
-                          .where('status', isEqualTo: _selectedStatus)
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const Center(
-                              child: CircularProgressIndicator());
-                        }
-                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                          return const Center(
-                              child: Text("No appointments found"));
-                        }
-                        final appointments = snapshot.data!.docs;
+                  );
+                }
 
-                        return ListView.builder(
-                          itemCount: appointments.length,
-                          itemBuilder: (context, index) {
-                            final appointment =
-                                appointments[index].data() as Map<String, dynamic>;
-                            final appointmentTime =
-                                formatAppointmentTime(appointment['appointmentTime']);
-                            final status = appointment['status'];
-                            return Card(
-                              margin: const EdgeInsets.symmetric(
-                                  vertical: 8, horizontal: 16),
-                              elevation: 3,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: ListTile(
-                                title: Text(
-                                  "🕒 Time: $appointmentTime",
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold),
-                                ),
-                                subtitle: Text(
-                                  "Status: $status",
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: _getStatusColor(status),
-                                  ),
-                                ),
-                                leading: const Icon(Icons.calendar_today),
-                                trailing: const Icon(Icons.arrow_forward_ios_rounded),
-                                onTap: () {
-                                  // You can navigate to details page if needed.
-                                  // For now, we just show a simple dialog or message.
-                                },
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
+                final appointments = snapshot.data?.docs ?? [];
+                if (appointments.isEmpty) {
+                  return Center(
+                    child: Text('No ${_selectedStatus.toLowerCase()} appointments.'),
+                  );
+                }
+
+                return ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: appointments.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final appointment = appointments[index].data();
+                    final status = appointment['status'] as String? ?? 'Unknown';
+                    return Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.calendar_month_outlined),
+                        title: Text(
+                          _formatAppointmentTime(
+                            appointment['appointmentTime'],
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: Text(
+                          status.toUpperCase(),
+                          style: TextStyle(
+                            color: _getStatusColor(status),
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        trailing: status == 'Pending' || status == 'Accepted'
+                            ? IconButton(
+                                tooltip: 'Cancel appointment',
+                                icon: const Icon(Icons.close),
+                                onPressed: () =>
+                                    _cancelAppointment(appointments[index].id),
+                              )
+                            : null,
+                      ),
+                    );
+                  },
+                );
+              },
             ),
           ),
         ],

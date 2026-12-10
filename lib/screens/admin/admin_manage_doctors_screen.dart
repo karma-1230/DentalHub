@@ -1,237 +1,136 @@
-// ignore_for_file: use_build_context_synchronously
-
 import 'package:clinic_app1/screens/admin/add_doctor.dart';
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 
 class ManageDoctorsPage extends StatefulWidget {
   const ManageDoctorsPage({super.key});
 
   @override
-  _ManageDoctorsPageState createState() => _ManageDoctorsPageState();
+  State<ManageDoctorsPage> createState() => _ManageDoctorsPageState();
 }
 
 class _ManageDoctorsPageState extends State<ManageDoctorsPage> {
-  final CollectionReference doctorsCollection =
+  final CollectionReference<Map<String, dynamic>> _doctors =
       FirebaseFirestore.instance.collection('doctors');
 
-  Future<void> _deleteDoctor(String doctorId, String doctorName) async {
-    showDialog(
+  Future<void> _setDoctorDisabled(
+    String doctorId,
+    String doctorName,
+    bool disable,
+  ) async {
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text("Confirm Deletion"),
-          content: Text.rich(
-  TextSpan(
-    children: [
-      const TextSpan(
-        text: "Are you sure you want to delete\n ",
-        style: TextStyle(color: Colors.black),
-      ),
-      TextSpan(
-        text: "Dr. $doctorName",
-        style: const TextStyle(
-          fontWeight: FontWeight.bold,
-          color: Colors.black, // Ensure it's readable
+      builder: (context) => AlertDialog(
+        title: Text(disable ? 'Deactivate doctor?' : 'Reactivate doctor?'),
+        content: Text(
+          '${disable ? 'Prevent' : 'Restore'} Dr. $doctorName from signing in?',
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(disable ? 'Deactivate' : 'Reactivate'),
+          ),
+        ],
       ),
-    ],
-  ),
-),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text("Cancel"),
-            ),
-            TextButton(
-              onPressed: () async {
-                Navigator.of(context).pop(); 
-                await doctorsCollection.doc(doctorId).delete();
-                await FirebaseFirestore.instance
-                    .collection('users')
-                    .doc(doctorId)
-                    .delete();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text("Doctor deleted successfully")),
-                );
-              },
-              child: const Text("Delete", style: TextStyle(color: Colors.red)),
-            ),
-          ],
-        );
-      },
     );
+    if (confirmed != true) return;
+
+    try {
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(_doctors.doc(doctorId), {'disabled': disable},
+          SetOptions(merge: true));
+      batch.set(
+        FirebaseFirestore.instance.collection('users').doc(doctorId),
+        {'disabled': disable},
+        SetOptions(merge: true),
+      );
+      await batch.commit();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            disable ? 'Doctor deactivated.' : 'Doctor reactivated.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not remove doctor: $error')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xff8968CD),
-        toolbarHeight: 32,
-      ),
-      body: Stack(
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.center,
-                colors: [Color(0xff8968CD), Color(0xff663399)],
+      appBar: AppBar(title: const Text('Manage doctors')),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: _doctors.orderBy('fName').snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text('Could not load doctors: ${snapshot.error}'),
               ),
-            ),
-          ),
-          Column(
-            children: [
-              Container(
-                height: 110,
-                width: double.infinity,
-                padding: const EdgeInsets.only(top: 20, left: 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: const [
-                    Text("Manage Doctors",
-                        style: TextStyle(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white)),
-                  ],
-                ),
-              ),
-              Positioned(
-                top: 80,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(30),
-                        topRight: Radius.circular(30),
-                      ),
-                    ),
-                    child: StreamBuilder<QuerySnapshot>(
-                      stream: doctorsCollection.snapshots(),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          return const Center(child: CircularProgressIndicator());
-                        }
-                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                          return const Center(child: Text("No doctors available"));
-                        }
-                        return ListView(
-                          children: snapshot.data!.docs.map((doc) {
-                            Map<String, dynamic> data =
-                                doc.data() as Map<String, dynamic>;
-                            return buildOptionCard(
-                              title: data['fName'] ?? "Unknown",
-                              description:
-                                  data['specialization'] ?? "No specialization",
-                              imagePath: "assets/images/doctors.png",
-                              onTap: () => _deleteDoctor(doc.id, data['fName']),
-                              deleteIcon: true,
-                            );
-                          }).toList(),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      floatingActionButton: SizedBox(
-       width: 180, // Adjust width as needed
-         height: 55, // Adjust height as needed
-          child: FloatingActionButton.extended(
-          onPressed: () {
-            Navigator.push(
-            context,
-              MaterialPageRoute(builder: (context) => const AddDoctorScreen()),
-      );
-    },
-    backgroundColor: 
-    Colors.purple[900],
-    //Color(0xff663399), // Match theme color
-        label: const Row(
-          mainAxisSize: MainAxisSize.min,
-            children: [
-        Text(
-          "Add a Doctor",
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600,color: Colors.white),
-        ),
-        SizedBox(width: 8), // Add spacing
-        Icon(Icons.arrow_right,color: Colors.white,),
-      ],
-    ),
-  ),
-),
-    );
-  }
+            );
+          }
 
-  Widget buildOptionCard({
-    required String title,
-    required String description,
-    required String imagePath,
-    required VoidCallback onTap,
-    bool deleteIcon = false,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        height: 100,
-        width: double.infinity,
-        margin: const EdgeInsets.symmetric(vertical: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-        decoration: BoxDecoration(
-          color: 
-          Colors.purple[900],
-          //const Color(0xff663399),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 30,
-              backgroundColor: Colors.white.withValues(alpha: 0.2),
-              child: ImageIcon(AssetImage(imagePath), size: 40, color: Colors.white),
-            ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold),
+          final doctors = snapshot.data?.docs ?? [];
+          if (doctors.isEmpty) {
+            return const Center(child: Text('No doctors in the directory yet.'));
+          }
+
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: doctors.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final doctor = doctors[index];
+              final firstName = doctor.data()['fName'] as String? ?? '';
+              final lastName = doctor.data()['lName'] as String? ?? '';
+              final name = '$firstName $lastName'.trim();
+              final disabled = doctor.data()['disabled'] == true;
+              return Card(
+                child: ListTile(
+                  leading: const Icon(Icons.medical_services_outlined),
+                  title: Text(name.isEmpty ? 'Unnamed doctor' : 'Dr. $name'),
+                  subtitle: Text(
+                    disabled
+                        ? 'DEACTIVATED'
+                        : doctor.data()['email'] as String? ?? '',
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    description,
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                  trailing: IconButton(
+                    tooltip: disabled ? 'Reactivate doctor' : 'Deactivate doctor',
+                    icon: Icon(
+                      disabled ? Icons.person_add_alt_1 : Icons.person_off,
+                    ),
+                    onPressed: () =>
+                        _setDoctorDisabled(doctor.id, name, !disabled),
                   ),
-                ],
-              ),
-            ),
-            if (deleteIcon)
-              IconButton(
-                icon: const Icon(Icons.delete, color: Colors.redAccent),
-                onPressed: onTap,
-              ),
-          ],
-        ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const AddDoctorScreen()),
+          );
+        },
+        icon: const Icon(Icons.add),
+        label: const Text('Add doctor'),
       ),
     );
   }

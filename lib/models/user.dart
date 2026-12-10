@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class UserModel {
   final String id;
   final String fName;
@@ -42,22 +44,25 @@ class UserModel {
   }
 
   static UserModel fromJson(Map<String, dynamic> json) {
+    DateTime parseDate(dynamic value) {
+      if (value is Timestamp) return value.toDate();
+      if (value is DateTime) return value;
+      if (value is String) return DateTime.tryParse(value) ?? DateTime.now();
+      return DateTime.now();
+    }
+
     return UserModel(
-      id: json['id'] ?? '', // Default to empty string if null
-      fName: json['fName'] ?? '', // Default to empty string if null
-      lName: json['lName'] ?? '', // Default to empty string if null
-      email: json['email'] ?? '', // Default to empty string if null
-      gender: json['gender'] ?? 'Not Specified',
-      phoneNumber: json['phoneNumber'] ?? '', // Default to empty string if null
-      isDoctor: json['isDoctor'] ?? false,
-      isAdmin: json['isDoctor'] ?? false, // Default to false if null
-      createdAt: json['createdAt'] != null
-          ? DateTime.parse(json['createdAt'])
-          : DateTime.now(), // Default to current time if null
-      updatedAt: json['updatedAt'] != null
-          ? DateTime.parse(json['updatedAt'])
-          : DateTime.now(), // Default to current time if null
-      address: json['address'] ?? '', // Default to empty string if null
+      id: json['id'] as String? ?? '',
+      fName: json['fName'] as String? ?? '',
+      lName: json['lName'] as String? ?? '',
+      email: json['email'] as String? ?? '',
+      gender: json['gender'] as String? ?? 'Not Specified',
+      phoneNumber: json['phoneNumber'] as String? ?? '',
+      isDoctor: json['isDoctor'] == true,
+      isAdmin: json['isAdmin'] == true,
+      createdAt: parseDate(json['createdAt']),
+      updatedAt: parseDate(json['updatedAt']),
+      address: json['address'] as String? ?? '',
     );
   }
 

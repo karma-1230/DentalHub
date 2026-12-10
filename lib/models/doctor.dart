@@ -1,7 +1,5 @@
 // doctor_model.dart
 
-import 'dart:developer';
-
 import 'user.dart'; // Importing UserModel
 
 class DoctorModel extends UserModel {
@@ -24,31 +22,27 @@ class DoctorModel extends UserModel {
   @override
   Map<String, dynamic> toJson() {
     final data = super.toJson();
-    log("Selected Services before saving: $services");
     data['services'] = services;
-    log(
-        "Selected Services before saving: $services"); // No need for extra mapping
     return data;
   }
 
   static DoctorModel fromJson(Map<String, dynamic> json) {
+    final user = UserModel.fromJson(json);
     return DoctorModel(
-      id: json['id'] ?? '',
-      fName: json['fName'] ?? '',
-      lName: json['lName'] ?? '',
-      email: json['email'] ?? '',
-      gender: json['gender'] ?? 'not specified',
-      phoneNumber: json['phoneNumber'] ?? '',
-      isDoctor: json['isDoctor'] ?? true,
-      isAdmin: json['isAdmin'] ?? false,
-      createdAt: json['createdAt'] != null
-          ? DateTime.parse(json['createdAt'])
-          : DateTime.now(),
-      updatedAt: json['updatedAt'] != null
-          ? DateTime.parse(json['updatedAt'])
-          : DateTime.now(),
-      address: json['address'] ?? '',
-      services: List<String>.from(json['services']), // Proper conversion
+      id: user.id,
+      fName: user.fName,
+      lName: user.lName,
+      email: user.email,
+      gender: user.gender,
+      phoneNumber: user.phoneNumber,
+      isDoctor: user.isDoctor,
+      isAdmin: user.isAdmin,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+      address: user.address,
+      services: (json['services'] as List<dynamic>? ?? [])
+          .whereType<String>()
+          .toList(),
     );
   }
 }

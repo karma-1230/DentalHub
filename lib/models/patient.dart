@@ -28,24 +28,20 @@ class PatientModel extends UserModel {
   }
 
   static PatientModel fromJson(Map<String, dynamic> json) {
+    final user = UserModel.fromJson(json);
     return PatientModel(
-      id: json['id'] ?? '',
-      fName: json['fName'] ?? '',
-      lName: json['lName'] ?? '',
-      email: json['email'] ?? '',
-      gender: json['gender'] ?? 'Not Specified',
-      phoneNumber: json['phoneNumber'] ?? '',
+      id: user.id,
+      fName: user.fName,
+      lName: user.lName,
+      email: user.email,
+      gender: user.gender,
+      phoneNumber: user.phoneNumber,
       isDoctor: false,
       isAdmin: false,
-      createdAt: json['createdAt'] != null
-          ? DateTime.parse(json['createdAt'])
-          : DateTime.now(),
-      updatedAt: json['updatedAt'] != null
-          ? DateTime.parse(json['updatedAt'])
-          : DateTime.now(),
-      address: json['address'] ?? '',
-      assignedDoctorId:
-          json['assignedDoctorId'] ?? '', // Handling assigned doctor ID
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+      address: user.address,
+      assignedDoctorId: json['assignedDoctorId'] as String? ?? '',
     );
   }
 }

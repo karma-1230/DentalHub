@@ -11,16 +11,25 @@ class ServiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.symmetric(vertical: 8.0),
+      margin: const EdgeInsets.symmetric(vertical: 8),
       child: Container(
         decoration: BoxDecoration(
-          border: Border.all(color: Colors.black),
-          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.black, width: 2),
         ),
         child: ListTile(
-          title: Text(service.name),
+          leading: const Icon(Icons.medical_services_outlined),
+          title: Text(
+            service.name.toUpperCase(),
+            style: const TextStyle(fontWeight: FontWeight.w900),
+          ),
           subtitle: Text(service.description),
-          trailing: Text('PKR ${service.price}',style: TextStyle(color: Colors.green),),
+          trailing: Text(
+            'PKR ${service.price}',
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              color: Colors.black,
+            ),
+          ),
           onTap: () {
             // Navigate to the create appointment screen with the selected service
             Navigator.push(
